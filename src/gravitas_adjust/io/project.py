@@ -1,0 +1,393 @@
+"""Project folder of the Python version.
+
+    project.json              description, stations and AG stations
+    instruments/<name>.json   calibration table of each gravimeter
+    lines/<file name>.json    one gravity line per file
+
+The files are plain text (JSON); numbers are written with all their digits, so saving and opening changes nothing. Each
+file is first written with another name and then renamed, so a power cut or a full disk never leaves half a file.
+Projects of the MATLAB version (.mat) are imported into a new folder and are never changed.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+from datetime import datetime
+from pathlib import Path
+
+import numpy as np
+
+from ..core.errors import GravitasError
+from ..core.line import GravityLine
+from ..core.observation import Direction, Observation
+from ..core.station import Station, find_station
+
+VERSION = 1
+STATION_FIELDS = ("name", "lat", "lon", "height", "offset", "x", "y", "z", "absolute_g", "uncertainty")
+
+
+# ------------------------------------------------------------------- JSON text
+def _plain(value):
+    if isinstance(value, np.ndarray):
+        return [_plain(v) for v in value.tolist()]
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _plain(v) for k, v in value.items()}
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    if isinstance(value, np.generic):
+        return _plain(value.item())
+    return value
+
+
+def _write(path: Path, content: dict) -> None:
+    """JSON with one element of each list per line, easy to read and to compare."""
+    parts = []
+    for key, value in content.items():
+        value = _plain(value)
+        if isinstance(value, list) and value and isinstance(value[0], (dict, list)):
+            rows = ",\n".join("    " + json.dumps(v, ensure_ascii=False, allow_nan=False) for v in value)
+            text = f"[\n{rows}\n  ]"
+        else:
+            text = json.dumps(value, ensure_ascii=False, allow_nan=False)
+        parts.append(f"  {json.dumps(key)}: {text}")
+    temporary = path.with_name(path.name + ".tmp")
+    try:
+        with open(temporary, "w", encoding="utf-8", newline="\n") as stream:
+            stream.write("{\n" + ",\n".join(parts) + "\n}\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    except OSError as problem:
+        raise GravitasError("write", f"The file {path} cannot be written: {problem.strerror}.") from problem
+
+
+def _read(path: Path, kind: str) -> dict:
+    try:
+        content = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as problem:
+        raise GravitasError(
+            "unreadable", f"{path.name}: the file cannot be read (it is damaged or it is not a GRAVITAS file: {problem})"
+        ) from problem
+    if not isinstance(content, dict) or content.get("format") != kind:
+        raise GravitasError("format", f"{path.name}: it is not a GRAVITAS file of this kind ({kind})")
+    if content.get("version", 0) > VERSION:
+        raise GravitasError("version", f"{path.name}: it was saved by a newer version of GRAVITAS; update the program")
+    return content
+
+
+def _number(value) -> float:
+    return math.nan if value is None else float(value)
+
+
+def _station_record(station: Station) -> dict:
+    return {name: getattr(station, name) for name in STATION_FIELDS}
+
+
+def _station(record: dict) -> Station:
+    optional = ("absolute_g", "uncertainty")
+    values = {k: _number(record[k]) for k in STATION_FIELDS if k != "name" and k not in optional}
+    values |= {k: None if record.get(k) is None else float(record[k]) for k in optional}
+    return Station(name=record["name"], **values)
+
+
+# ----------------------------------------------------------------------- lines
+def line_to_dict(line: GravityLine) -> dict:
+    # stations used by observations but not in the list of the line go at the end
+    stations = list(line.stations)
+    for station in [o.station for o in line.observations] + [line.start_station, line.end_station]:
+        if station is not None and not any(station is s for s in stations):
+            stations.append(station)
+    index = {id(s): k for k, s in enumerate(stations)}
+    design = []
+    for matrix in line.design:
+        rows = []
+        for row in matrix:
+            first, second = np.flatnonzero(row == -1), np.flatnonzero(row == 1)
+            if len(first) != 1 or len(second) != 1 or np.count_nonzero(row) != 2:
+                raise GravitasError("design", f"Line {line.line_name}: the design of the differences is not valid.")
+            rows.append([int(first[0]), int(second[0])])
+        design.append(rows)
+    return {
+        "format": "gravitas-line",
+        "version": VERSION,
+        "line_name": line.line_name,
+        "comments": line.comments,
+        "time_system": "UTC",
+        "station_count": len(line.stations),
+        "start": None if line.start_station is None else index[id(line.start_station)],
+        "end": None if line.end_station is None else index[id(line.end_station)],
+        "directions": [d.label for d in line.directions],
+        "default_direction": None if line.default_direction is None else line.default_direction.label,
+        "instruments": line.instruments,
+        "stations": [_station_record(s) for s in stations],
+        "observations": [
+            {
+                "station": index[id(o.station)],
+                "instrument": o.instrument,
+                "direction": o.direction.label,
+                "time": o.timestamp.isoformat(),
+                "readings": o.raw_data,
+                "mean_reading": o.reading,
+                "reduced_g": o.reduced_g,
+                "epoch": o.epoch,
+                "entered_time": o.entered_time,
+            }
+            for o in line.observations
+        ],
+        "status": line.status,
+        "design": design,
+        "drifts": line.drifts,
+        "deltas": line.deltas,
+        "residuals": line.residuals,
+    }
+
+
+def line_from_dict(content: dict, file_name: str) -> GravityLine:
+    direction = {d.label: d for d in Direction}
+    line = GravityLine()
+    stations = [_station(r) for r in content["stations"]]
+    line.file_name = file_name
+    line.line_name, line.comments = content["line_name"], content["comments"]
+    line.stations = stations[: content["station_count"]]
+    line.start_station = None if content["start"] is None else stations[content["start"]]
+    line.end_station = None if content["end"] is None else stations[content["end"]]
+    line.directions = [direction[d] for d in content["directions"]]
+    line.default_direction = direction.get(content["default_direction"])
+    line.instruments = list(content["instruments"])
+    line.observations = [
+        Observation(
+            stations[o["station"]],
+            o["instrument"],
+            direction[o["direction"]],
+            datetime.fromisoformat(o["time"]),
+            [_number(v) for v in o["readings"]],
+            _number(o["epoch"]),
+            _number(o["mean_reading"]),
+            _number(o["reduced_g"]),
+            tuple(o["entered_time"]),
+        )
+        for o in content["observations"]
+    ]
+    line.status = np.array(content["status"], dtype=bool).reshape(len(content["status"]), -1)
+    for rows in content["design"]:
+        matrix = np.zeros((len(rows), len(line.stations)))
+        for k, (first, second) in enumerate(rows):
+            matrix[k, first], matrix[k, second] = -1, 1
+        line.design.append(matrix)
+    line.drifts = np.array([_number(v) for v in content["drifts"]])
+    line.deltas = [np.array([_number(v) for v in values]) for values in content["deltas"]]
+    line.residuals = [np.array([_number(v) for v in values]) for values in content["residuals"]]
+    return line
+
+
+# --------------------------------------------------------------------- project
+class Project:
+    """An open project: everything is in memory; each change is written to its file when it is saved."""
+
+    def __init__(self, folder):
+        self.folder = Path(folder)
+        self.description = ""
+        self.stations: list[Station] = []
+        self.ag_stations: list[Station] = []
+        self.instruments: dict[str, np.ndarray] = {}
+        self.lines: list[GravityLine] = []
+
+    @staticmethod
+    def is_project(folder) -> bool:
+        return (Path(folder) / "project.json").is_file()
+
+    @staticmethod
+    def is_matlab_project(folder) -> bool:
+        return (Path(folder) / "database.mat").is_file()
+
+    @classmethod
+    def create(cls, folder, description="") -> "Project":
+        project = cls(folder)
+        if cls.is_project(folder) or cls.is_matlab_project(folder):
+            raise GravitasError("exists", f"There is already a GRAVITAS project in {folder}.")
+        for name in ("lines", "instruments"):
+            (project.folder / name).mkdir(parents=True, exist_ok=True)
+        project.description = description
+        project.save_database()
+        return project
+
+    @classmethod
+    def open(cls, folder) -> "Project":
+        """Open a project; when files cannot be read the error lists all of them and nothing is opened."""
+        project = cls(folder)
+        if not cls.is_project(folder):
+            raise GravitasError("noProject", f"There is no GRAVITAS project in {folder} (file project.json not found).")
+        problems = []
+
+        def attempt(action, path):
+            try:
+                action()
+            except GravitasError as problem:
+                problems.append(problem.message)
+            except (KeyError, TypeError, ValueError, IndexError) as problem:
+                problems.append(f"{path.name}: the file is damaged (missing or wrong value: {problem})")
+
+        def database():
+            content = _read(project.folder / "project.json", "gravitas-project")
+            project.description = content["description"]
+            project.stations = [_station(r) for r in content["stations"]]
+            project.ag_stations = [_station(r) for r in content["ag_stations"]]
+
+        def instrument(path):
+            content = _read(path, "gravitas-gravimeter")
+            project.instruments[content["name"]] = np.array([_number(v) for v in content["calibration"]])
+
+        attempt(database, project.folder / "project.json")
+        for path in project._files("instruments"):
+            attempt(lambda path=path: instrument(path), path)
+        for path in project._files("lines"):
+            attempt(lambda path=path: project.lines.append(line_from_dict(_read(path, "gravitas-line"), path.stem)), path)
+        if problems:
+            raise GravitasError("damaged", "\n".join(problems))
+        return project
+
+    @classmethod
+    def import_matlab(cls, source, folder, progress=None) -> "Project":
+        """New project with the content of a MATLAB project. The MATLAB files are only read."""
+        from .matlab_project import read_database, read_instrument, read_line
+
+        source = Path(source)
+        if not cls.is_matlab_project(source):
+            raise GravitasError("noProject", f"There is no MATLAB GRAVITAS project in {source} (database.mat not found).")
+        problems, instruments, lines = [], {}, []
+        try:
+            stations, ag_stations, description = read_database(source / "database.mat")
+        except GravitasError as problem:
+            problems.append(problem.message)
+        instrument_files = cls._matlab_files(source / "instruments")
+        line_files = cls._matlab_files(source / "lines")
+        for k, path in enumerate(instrument_files + line_files, start=1):
+            try:
+                if path.parent.name == "instruments":
+                    name, table = read_instrument(path)
+                    instruments[name] = table
+                else:
+                    lines.append(read_line(path))
+            except GravitasError as problem:
+                problems.append(problem.message)
+            if progress:
+                progress(k, len(instrument_files) + len(line_files))
+        if problems:
+            raise GravitasError("damaged", "\n".join(problems))
+        project = cls.create(folder, description)
+        project.stations, project.ag_stations = stations, ag_stations
+        project.instruments, project.lines = instruments, lines
+        project.save_database()
+        for name in instruments:
+            project.save_instrument(name)
+        for line in lines:
+            project._write_line(line)
+        return project
+
+    @staticmethod
+    def _matlab_files(folder) -> list[Path]:
+        return sorted(p for p in Path(folder).glob("*.mat") if not p.name.startswith("."))
+
+    def _files(self, kind) -> list[Path]:
+        return sorted(p for p in (self.folder / kind).glob("*.json") if not p.name.startswith("."))
+
+    # ------------------------------------------------------------------ saving
+    def save_database(self) -> None:
+        _write(
+            self.folder / "project.json",
+            {
+                "format": "gravitas-project",
+                "version": VERSION,
+                "description": self.description,
+                "stations": [_station_record(s) for s in self.stations],
+                "ag_stations": [_station_record(s) for s in self.ag_stations],
+            },
+        )
+
+    def save_instrument(self, name: str) -> None:
+        _write(
+            self.folder / "instruments" / f"{name}.json",
+            {
+                "format": "gravitas-gravimeter",
+                "version": VERSION,
+                "name": name,
+                "calibration": self.instruments[name],
+            },
+        )
+
+    def lines_using(self, instrument: str) -> list[str]:
+        return [line.file_name for line in self.lines if instrument in line.instruments]
+
+    def remove_instrument(self, name: str) -> None:
+        used = self.lines_using(name)
+        if used:
+            raise GravitasError("inUse", f"Gravimeter {name} is used by {len(used)} saved line(s): {', '.join(used)}.")
+        (self.folder / "instruments" / f"{name}.json").unlink(missing_ok=True)
+        self.instruments.pop(name, None)
+
+    def line_path(self, line: GravityLine) -> Path:
+        return self.folder / "lines" / f"{line.file_name or line.suggested_file_name()}.json"
+
+    def save_line(self, line: GravityLine) -> Path:
+        """Save a line; it keeps its file name, also when its stations or times changed."""
+        line.compute_deltas()
+        line.file_name = line.file_name or line.suggested_file_name()
+        path = self._write_line(line)
+        for k, other in enumerate(self.lines):
+            if other.file_name == line.file_name:
+                self.lines[k] = line
+                break
+        else:
+            self.lines.append(line)
+            self.lines.sort(key=lambda saved: saved.file_name)
+        return path
+
+    def _write_line(self, line: GravityLine) -> Path:
+        path = self.folder / "lines" / f"{line.file_name}.json"
+        _write(path, line_to_dict(line))
+        return path
+
+    def update_stations(self, stations) -> list[str]:
+        """Add new stations and update the coordinates of the others, in the database and in the saved lines.
+
+        Every line is updated in memory first; the files are written only when all the updates worked. Returns the
+        names of the lines that changed.
+        """
+        lines = list(self.lines)
+        changed = set()
+        for station in stations:
+            if find_station(self.stations, station.name) is None:
+                continue
+            for k, line in enumerate(lines):
+                if find_station(line.stations, station.name) is None:
+                    continue
+                if k not in changed:
+                    lines[k] = line = line.deep_copy()
+                    changed.add(k)
+                try:
+                    line.replace_station(station.name, station, self.instruments)
+                    line.compute_deltas()
+                except Exception as problem:
+                    raise GravitasError(
+                        "UpdateBenchmarks",
+                        f"Benchmark {station.name} could not be updated in line {line.line_name} ({problem}). Nothing "
+                        "was saved.",
+                    ) from problem
+        for station in stations:
+            known = find_station(self.stations, station.name)
+            if known is None:
+                self.stations.append(station.copy())
+            else:
+                known.update_coordinates(station)
+            ag = find_station(self.ag_stations, station.name)
+            if ag is not None and ag is not known:
+                ag.update_coordinates(station)
+        self.lines = lines
+        for k in sorted(changed):
+            self._write_line(lines[k])
+        self.save_database()
+        return [lines[k].line_name for k in sorted(changed)]
