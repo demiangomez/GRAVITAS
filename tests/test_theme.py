@@ -65,7 +65,8 @@ def test_no_button_is_cut_off(example, kind):
             assert made.width() >= needed + 16, f"{made.objectName()}: {made.text()}"
 
 
-def test_line_table_headers_are_complete(example, answers):
+@pytest.mark.parametrize("points", [10, 24])  # 24: a computer with much wider letters
+def test_line_table_headers_are_complete(example, answers, points):
     from gravitas_adjust.gui.line_window import ACTIVE
 
     w = example.show_window(LineWindow)
@@ -74,6 +75,9 @@ def test_line_table_headers_are_complete(example, answers):
     w.direction_list.setCurrentRow(0)
     QApplication.processEvents()
     header = w.table.horizontalHeader()
+    w.table.setStyleSheet(f"QHeaderView::section {{ font-size: {points}pt; }}")
+    header.setFont(theme.ui_font(points))
+    QApplication.processEvents()
     for column in range(ACTIVE + 1):
         needed = QFontMetrics(header.font()).horizontalAdvance(w.table.horizontalHeaderItem(column).text())
         assert header.sectionSize(column) >= needed, w.table.horizontalHeaderItem(column).text()

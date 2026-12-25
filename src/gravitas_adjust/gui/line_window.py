@@ -142,7 +142,6 @@ class LineWindow(QWidget):
         self.table.setHorizontalHeaderLabels(COLUMNS)
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(FIRST_READING + 4, QHeaderView.ResizeMode.Stretch)  # reduced gravity
         self.table.setToolTip(TABLE_TIP)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
