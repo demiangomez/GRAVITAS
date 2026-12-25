@@ -140,11 +140,11 @@ class StatisticsWindow(QWidget):
         fill_list(self.line_list, [line.line_name for line in self.lines], backgrounds=backgrounds, current=current)
         self.sigma_label.setText(f"{3 * self.sigma:.3f} mGal")
 
-    def line_selected(self):
+    def line_selected(self, instrument=0):
         row = self.line_list.currentRow()
         if row < 0:
             return
-        self.fill_instruments()
+        self.fill_instruments(instrument)
         colours = [WRONG if state else NORMAL for state in self.states]
         colours[row] = SELECTED
         self.map.paint_lines(colours, [2 if k == row else 1 for k in range(len(self.lines))])
@@ -187,8 +187,7 @@ class StatisticsWindow(QWidget):
         self.lines[row].compute_deltas()
         self.sigma = residual_std(self.lines)
         self.fill_lines(row)
-        self.line_selected()
-        self.fill_instruments(i)
+        self.line_selected(i)  # straight to the instrument: by way of the first one, its list would move
         self.fill_stations(j)
         self.plot(row, False)
 
