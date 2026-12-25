@@ -101,15 +101,8 @@ class MainWindow(QMainWindow):
         inside = QVBoxLayout()
         inside.setContentsMargins(24, 18, 24, 12)
         inside.setSpacing(14)
-        inside.addWidget(self._project_card())
-        self.numbers = {
-            "instruments": theme.NumberCard("Gravimeters"),
-            "lines": theme.NumberCard("Gravity lines"),
-            "stations": theme.NumberCard("Stations"),
-            "ag_stations": theme.NumberCard("AG stations"),
-        }
-        for card in self.numbers.values():
-            theme.shadow(card)
+        inside.addWidget(self._project_panel())
+        inside.addSpacing(8)
         inside.addLayout(self._tasks())
         inside.addStretch(1)
         credit = QLabel("Geodesy and Geodynamics Group | School of Earth Sciences | The Ohio State University")
@@ -118,7 +111,7 @@ class MainWindow(QMainWindow):
         inside.addWidget(credit)
         page.addLayout(inside, 1)
         self.setCentralWidget(body)
-        self.resize(940, 670)
+        self.resize(940, 640)
 
     def _header(self):
         header = QFrame()
@@ -145,54 +138,60 @@ class MainWindow(QMainWindow):
         row.addWidget(version, 0, Qt.AlignmentFlag.AlignVCenter)
         return header
 
-    def _project_card(self):
-        card = QFrame()
-        card.setProperty("role", "card")
-        theme.shadow(card)
-        row = QHBoxLayout(card)
-        row.setContentsMargins(16, 12, 16, 12)
-        row.setSpacing(16)
-        tile = QFrame()
-        tile.setProperty("role", "tile")
-        tile.setFixedSize(56, 56)
+    def _project_panel(self):
+        """What the program has open, in one panel: the folder and how much it holds. The buttons are apart, below."""
+        panel = QFrame()
+        panel.setObjectName("project_panel")
+        panel.setProperty("role", "card")
+        theme.shadow(panel)
+        column = QVBoxLayout(panel)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        row = QHBoxLayout()
+        row.setContentsMargins(20, 14, 16, 14)
+        row.setSpacing(14)
         drawing = QLabel()
-        drawing.setPixmap(theme.icon("folder").pixmap(QSize(32, 32), self.devicePixelRatioF()))
-        drawing.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        within = QVBoxLayout(tile)
-        within.setContentsMargins(0, 0, 0, 0)
-        within.addWidget(drawing)
-        row.addWidget(tile)
+        drawing.setPixmap(theme.icon("folder").pixmap(QSize(30, 30), self.devicePixelRatioF()))
+        row.addWidget(drawing)
         texts = QVBoxLayout()
-        texts.setSpacing(1)
+        texts.setSpacing(3)
         caption = QLabel("WORKING FOLDER")
         caption.setProperty("role", "caption")
-        caption.setFont(theme.ui_font(10))
-        self.project_label = theme.PathLabel()
-        self.project_label.setProperty("role", "project")
         self.folder_label = theme.PathLabel()
         self.folder_label.setObjectName("lblFolder")
         self.folder_label.setProperty("role", "secondary")
-        for label in (caption, self.project_label, self.folder_label):
-            texts.addWidget(label)
+        texts.addWidget(caption)
+        texts.addWidget(self.folder_label)
         row.addLayout(texts, 1)
-        self.show_folder("Not set", "Choose the folder of your project to start")
-        row.addWidget(button("Set working folder...", "openProject", self.set_working_folder, primary=True))
-        return card
+        row.addWidget(button("Set working folder", "openProject", self.set_working_folder, primary=True))
+        column.addLayout(row)
+        column.addWidget(theme.thin_line(horizontal=True))
+        self.numbers = {
+            "instruments": theme.NumberCard("Gravimeters", flat=True),
+            "lines": theme.NumberCard("Gravity lines", flat=True),
+            "stations": theme.NumberCard("Stations", flat=True),
+            "ag_stations": theme.NumberCard("AG stations", flat=True),
+        }
+        counts = QHBoxLayout()
+        counts.setContentsMargins(0, 12, 0, 12)
+        counts.setSpacing(0)
+        for k, number in enumerate(self.numbers.values()):
+            if k:
+                counts.addWidget(theme.thin_line(horizontal=False))
+            counts.addWidget(number, 1)
+        column.addLayout(counts)
+        self.show_folder("Not set", "")
+        return panel
 
-    def show_folder(self, name, path):
-        """Name of the project in large letters, and its folder below; the whole path is in the tooltip."""
-        self.project_label.setText(name)
-        self.folder_label.setText(path)
-        self.folder_label.setToolTip(path)
+    def show_folder(self, folder, description):
+        """Path of the working folder; the whole path and the description of the project are in the tooltip."""
+        self.folder_label.setText(folder)
+        self.folder_label.setToolTip(f"{folder}\n{description}" if description else folder)
 
     def _tasks(self):
         """Large buttons for the menus used most, in the order of the work. Each one is the same action as its menu."""
         grid = QGridLayout()
         grid.setSpacing(14)
-        for k, card in enumerate(self.numbers.values()):  # the numbers of the project, in the columns of the buttons
-            grid.addWidget(card, 0, k)
-            grid.setColumnStretch(k, 1)
-        grid.setRowMinimumHeight(1, 14)  # an empty row: the buttons are another group and need no title
         self.project_tasks = []
         for k, (text, drawing, tag, needs_project) in enumerate(
             (
@@ -223,7 +222,8 @@ class MainWindow(QMainWindow):
                 task.setEnabled(False)
                 task.setToolTip("Set the working folder first")
                 self.project_tasks.append(task)
-            grid.addWidget(task, 2 + k // 4, k % 4)
+            grid.addWidget(task, k // 4, k % 4)
+            grid.setColumnStretch(k % 4, 1)
         return grid
 
     def show_numbers(self):
@@ -338,7 +338,7 @@ class MainWindow(QMainWindow):
             return False
         self.close_project_windows()
         self.project = project
-        self.show_folder(project.description or Path(project.folder).name, str(project.folder))
+        self.show_folder(str(project.folder), project.description)
         for menu in self.project_menus:
             menu.setEnabled(True)
         for task in self.project_tasks:

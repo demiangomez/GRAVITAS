@@ -96,7 +96,7 @@ class Drawing(QWidget):
 
 
 class PathLabel(QLabel):
-    """Name of a folder: a long one is shortened in the middle, so it does not widen the window."""
+    """Path of a folder: a long one is shortened in the middle, so it does not widen the window."""
 
     def __init__(self, text=""):
         super().__init__(text)
@@ -172,22 +172,25 @@ def section(text) -> QLabel:
 
 
 class NumberCard(QFrame):
-    """A quantity: name (unit), value in large digits, and a scarlet band on top."""
+    """A quantity: name (unit), value in large digits, and a scarlet band on top. Flat: only the texts, inside a panel."""
 
-    def __init__(self, name, unit=""):
+    def __init__(self, name, unit="", flat=False):
         super().__init__()
-        self.setProperty("role", "card")
-        band = QFrame()
-        band.setFixedHeight(3)
-        band.setStyleSheet(f"background-color: {SCARLET}; border: none; border-radius: 1px;")
+        self.setProperty("role", "flat" if flat else "card")
         self.title, self.value = QLabel(name.upper() + (f" ({unit})" if unit else "")), QLabel("–")
-        self.title.setStyleSheet(f"color: {SECONDARY}; font-weight: 600;")
+        self.title.setProperty("role", "caption")
         self.value.setFont(number_font(20, bold=True))
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 0, 12, 8)
         layout.setSpacing(2)
-        layout.addWidget(band)
-        layout.addSpacing(6)
+        if flat:
+            layout.setContentsMargins(0, 0, 0, 0)
+        else:
+            layout.setContentsMargins(12, 0, 12, 8)
+            band = QFrame()
+            band.setFixedHeight(3)
+            band.setStyleSheet(f"background-color: {SCARLET}; border: none; border-radius: 1px;")
+            layout.addWidget(band)
+            layout.addSpacing(6)
         for label in (self.title, self.value):
             label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             layout.addWidget(label)
@@ -230,8 +233,7 @@ QLabel[role="alarm"] {{ color: {ERROR}; background-color: {ALARM}; border: 1px s
 QFrame[role="banner"] {{ background-color: {SCARLET}; border: none; }}
 QFrame[role="banner"] QLabel[role="subtitle"] {{ color: {CARD}; }}
 QLabel[role="caption"] {{ color: {SECONDARY}; font-weight: 600; }}
-QLabel[role="project"] {{ color: {TEXT}; font-weight: 600; font-size: 17px; }}
-QFrame[role="tile"] {{ background-color: {HOVER}; border: none; border-radius: 12px; }}
+QFrame[role="line"] {{ background-color: {BORDER}; border: none; }}
 QFrame[role="header"] {{ background-color: {CARD}; border: none; border-bottom: 1px solid {BORDER}; }}
 QFrame[role="card"] {{ background-color: {CARD}; border: 1px solid {BORDER_LIGHT}; border-radius: 12px; }}
 QFrame[role="card"][alarm="true"] {{ background-color: {ALARM}; border: 1px solid {ALARM_BORDER}; }}
@@ -345,6 +347,14 @@ def graph_toolbar(canvas, parent):
     made = NavigationToolbar2QT(canvas, parent)
     made.setIconSize(QSize(20, 20))
     return made
+
+
+def thin_line(horizontal) -> QFrame:
+    """Separates the parts of a panel."""
+    line = QFrame()
+    line.setProperty("role", "line")
+    line.setFixedHeight(1) if horizontal else line.setFixedWidth(1)
+    return line
 
 
 def number_row(cards) -> QWidget:

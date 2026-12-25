@@ -51,7 +51,7 @@ A GRAVITAS project is a folder with three items, all required:
 
 GRAVITAS creates the three items; do not make them by hand.
 
-To create a project, make a new empty folder (for example `Project_1`), choose **Folders > Set working folder...**, select that folder, answer **Yes** when GRAVITAS offers to create the folder structure, type a description in the project window and press **Save** (Section 11.2). To open an existing project, choose **Folders > Set working folder...** and select its folder. The menus **Instruments**, **Lines** and **Gravity** become active when a project is open.
+To create a project, make a new empty folder (for example `Project_1`), press **Set working folder** (the same as **Folders > Set working folder...**), select that folder, answer **Yes** when GRAVITAS offers to create the folder structure, type a description in the project window and press **Save** (Section 11.2). To open an existing project, choose **Folders > Set working folder...** and select its folder. The menus **Instruments**, **Lines** and **Gravity** become active when a project is open.
 
 A new project has no stations: they are created when the first lines are imported. It has no gravimeters either: until one is added, **Lines > Add/Edit gravity line** says that the project has no gravimeter calibrations and where to load them.
 
@@ -249,20 +249,20 @@ gravitas --example gravitas_example
 gravitas
 ```
 
-The main window opens with no working folder (Fig. 1). Its large buttons open the same windows as the menus, in the order of the work; those that need a project are greyed out until a working folder is set.
+The main window opens with no working folder (Fig. 1). The working folder is the folder of your computer where GRAVITAS saves a project: its lines, gravimeters, stations and AG values. The panel at the top shows the folder and what the project holds. The large buttons open the same windows as the menus, in the order of the work; those that need a project are greyed out until a working folder is set.
 
 ![Main window of GRAVITAS before a project is opened.](user_guide_images/01_main_window_start.png){width=60%}
 
 ### 11.2 Create the project
 
 1. Make a new empty folder for the project, `example_project`, next to `gravitas_example`. The files of `gravitas_example` stay where they are: GRAVITAS reads them in the next steps.
-2. In the main window, choose **Folders > Set working folder...** and select that folder.
+2. In the main window, press **Set working folder** (the same as **Folders > Set working folder...**) and select that folder.
 3. GRAVITAS does not find a project there and asks whether to create the folder structure. Answer **Yes**.
 4. The project window opens (Fig. 2). Type a description, for example `GRAVITAS example network`, and press **Save**. The window closes.
 
 ![Project window of a new project.](user_guide_images/02_project_window.png){width=70%}
 
-The main window now shows the working folder and its description (Fig. 3), and the menus **Instruments**, **Lines** and **Gravity** and the large buttons are active. The four numbers count the gravimeters, lines, stations and AG stations saved in the project. GRAVITAS created the folders `lines` and `instruments` and the file `database.json` inside `example_project`.
+The main window now shows the working folder (Fig. 3; the description of the project appears when the mouse is over it), and the menus **Instruments**, **Lines** and **Gravity** and the large buttons are active. The four numbers count the gravimeters, lines, stations and AG stations saved in the project. GRAVITAS created the folders `lines` and `instruments` and the file `database.json` inside `example_project`.
 
 ![Main window with the example project open.](user_guide_images/03_main_window_project_open.png){width=60%}
 

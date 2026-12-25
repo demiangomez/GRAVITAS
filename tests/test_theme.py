@@ -158,45 +158,51 @@ def test_logo_on_the_first_window(main, qapp):
     assert not qapp.windowIcon().isNull() and {s.width() for s in qapp.windowIcon().availableSizes()} >= {16, 32, 256}
 
 
-def test_folder_card(main, saved_example):
-    assert (main.project_label.text(), main.folder_label.text()[:6]) == ("Not set", "Choose")
+def test_project_panel(main, saved_example):
+    """The folder and the four numbers of the project are in one panel, without buttons of tasks."""
+    label, panel = main.folder_label, control(main, "project_panel")
+    assert label.text() == "Not set" and control(main, "openProject").text() == "Set working folder"
+    assert all(panel.isAncestorOf(w) for w in (label, *main.numbers.values()))
+    assert not panel.findChildren(QToolButton)
     assert main.open_folder(saved_example)
-    assert main.project_label.text() == main.project.description
-    assert main.folder_label.text() == main.folder_label.toolTip() == str(main.project.folder)
+    folder = str(main.project.folder)
+    assert label.text() == folder and label.toolTip() == f"{folder}\n{main.project.description}"
+    captions = [w for w in panel.findChildren(QLabel) if w.property("role") == "caption"]
+    assert len(captions) == 5 and len({(w.font().pointSizeF(), w.font().weight()) for w in captions}) == 1
     width = main.width()
-    main.show_folder("Name", "/home/me/" + 40 * "long_folder/")
+    main.show_folder("/home/me/" + 40 * "long_folder/", "")
     for _ in range(5):  # the change goes up one layout at a time
         QApplication.processEvents()
     assert main.width() == width
-    assert main.folder_label.minimumSizeHint().width() > 2 * width  # it would not fit
+    assert label.minimumSizeHint().width() > 2 * width  # it would not fit
     assert main.centralWidget().layout().totalMinimumSize().width() <= width
 
 
-def test_buttons_are_a_group_without_title(main):
-    """Only space between the numbers and the buttons, more than between two rows of buttons."""
+def test_buttons_are_apart_from_the_panel(main):
+    """Only space between the panel and the buttons, more than between two rows of buttons; equal buttons."""
     def top(widget):
         return widget.mapTo(main, widget.rect().topLeft()).y()
 
-    card = main.numbers["lines"]
+    panel = control(main, "project_panel")
     first, below = control(main, "task_mnuAddInstrument"), control(main, "task_mnuAdjust")
-    end = top(card) + card.height()
+    end = top(panel) + panel.height()
     assert not [w.text() for w in main.findChildren(QLabel) if w.isVisible() and end <= top(w) < top(first)]
-    assert top(first) - end > 1.5 * (top(below) - top(first) - first.height())
+    assert top(first) - end >= 1.5 * (top(below) - top(first) - first.height())
 
 
 @pytest.mark.parametrize("pixels", [17, 30])  # 30: a computer with much wider letters
-def test_cards_and_buttons_share_columns(main, pixels):
+def test_buttons_fill_the_width_of_the_panel(main, pixels):
+    main.centralWidget().setStyleSheet(f"QToolButton {{ font-size: {pixels}px; }}")
+    for _ in range(5):
+        QApplication.processEvents()
+
     def sides(widget):
         left = widget.mapTo(main, widget.rect().topLeft()).x()
         return left, left + widget.width()
 
-    tasks = [t for t in main.findChildren(QToolButton) if t.objectName().startswith("task_")]
-    main.centralWidget().setStyleSheet(f"QToolButton {{ font-size: {pixels}px; }}")
-    for _ in range(5):
-        QApplication.processEvents()
-    for k, card in enumerate(main.numbers.values()):
-        for task in (tasks[k], tasks[k + 4]):
-            assert all(abs(a - b) <= 2 for a, b in zip(sides(card), sides(task))), task.text()
+    left, right = sides(control(main, "project_panel"))
+    assert sides(control(main, "task_mnuAddInstrument"))[0] == left
+    assert sides(control(main, "task_mnuAbsoluteGravity"))[1] == right
 
 
 def test_main_button_of_a_message_is_scarlet(qapp):

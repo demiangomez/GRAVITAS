@@ -91,7 +91,7 @@ def main():
     scripts.append(describe)
     answers.give("Yes")
     window.open_folder(folder)
-    window.show_folder("GRAVITAS example network", "/home/me/example_project")
+    window.show_folder("/home/me/example_project", "GRAVITAS example network")
     picture(window, "03_main_window_project_open.png")
 
     instruments = window.show_window(main_window.InstrumentsWindow)
