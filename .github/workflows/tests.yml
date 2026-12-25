@@ -43,7 +43,7 @@ jobs:
       - name: Tests on the installed package
         shell: bash
         run: |
-          mkdir away && cp -R tests away/ && cd away
+          mkdir away && cp -R tests docs away/ && cd away
           uv run --no-project --python ../clean python -m pytest -q tests -W ignore -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true
       - name: Robot of the windows, damaged files and the program killed while saving
         shell: bash
@@ -55,4 +55,4 @@ jobs:
       - name: Findings of the robot
         if: failure()
         shell: bash
-        run: cat robot_output/findings.txt robot_output/stuck.txt | head -300
+        run: cat robot_output/findings.txt robot_output/stuck.txt 2>&1 | head -300 || true
