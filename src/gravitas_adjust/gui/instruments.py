@@ -31,7 +31,7 @@ class InstrumentsWindow(QWidget):
             "Remove", "cmdRemove", self.delete,
             "Remove the selected gravimeter and its calibration file (not allowed while a saved line uses it)",
         )
-        self.save = button("Save", "cmdSave", self.store)
+        self.save = button("Save", "cmdSave", self.store, primary=True)
         row = QHBoxLayout()
         row.addWidget(QLabel("Instrument"))
         row.addWidget(self.drop, 1)

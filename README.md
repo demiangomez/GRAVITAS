@@ -1,3 +1,5 @@
+<img src="src/gravitas_adjust/data/logo.svg" width="96" alt="Logo of GRAVITAS">
+
 # GRAVITAS
 
 GRAVITAS adjusts relative gravity lines and absolute gravity stations into a gravity network. It is a program with

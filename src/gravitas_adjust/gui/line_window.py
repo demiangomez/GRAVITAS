@@ -7,10 +7,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6.QtCore import QDate, QDateTime, Qt, QTime
 from PySide6.QtWidgets import (
+    QFrame,
     QApplication,
     QCheckBox,
     QDateTimeEdit,
@@ -39,6 +40,7 @@ from ..core.line import GravityLine
 from ..core.observation import Direction, Observation, epoch_of
 from ..core.station import find_station
 from ..io.line_file import Workbook, read_line_file, tablet_line_table
+from . import theme
 from .common import BLUE, busy, button, dialogs, fill_list, number
 from .plots import PlotWindow, plot_comparison, plot_deltas, plot_line_time, plot_raw
 from .stations import StationsDialog
@@ -102,17 +104,17 @@ class LineWindow(QWidget):
 
         self.heading = QLabel()
         self.heading.setObjectName("lblTitle")
-        band = QWidget()
-        band.setStyleSheet("background-color: #a29bfe; color: white; font-weight: bold;")
+        self.heading.setProperty("role", "brand")
+        self.heading.setFont(theme.ui_font(16))
+        band = QFrame()
+        band.setProperty("role", "header")
         top = QHBoxLayout(band)
         top.addWidget(self.heading, 1)
         for text, tag, action in (
             ("Open line", "cmdOpenLine", self.open_line), ("New line", "cmdNew", self.new_line),
             ("Save line", "cmdSave", self.save_line),
         ):
-            made = button(text, tag, action)
-            made.setStyleSheet("background-color: white; color: black; font-weight: normal; padding: 4px 12px;")
-            top.addWidget(made)
+            top.addWidget(button(text, tag, action, primary=tag == "cmdSave"))
 
         self.instrument_list, self.direction_list, self.delta_list = QListWidget(), QListWidget(), QListWidget()
         for widget, tag in (
@@ -131,7 +133,7 @@ class LineWindow(QWidget):
             (("Instrument", self.instrument_list), ("Direction", self.direction_list), ("Deltas", self.delta_list),
              ("Comments", self.comments))
         ):
-            lists.addWidget(QLabel(text), 0, column)
+            lists.addWidget(theme.section(text), 0, column)
             lists.addWidget(widget, 1, column)
             lists.setColumnStretch(column, 3 if widget is self.comments else 2)
 
@@ -195,6 +197,7 @@ class LineWindow(QWidget):
         middle.addWidget(self.table)
         middle.addWidget(right)
         middle.setStretchFactor(0, 3)
+        middle.setSizes([860, 430])
 
         self.figure = Figure(layout="constrained")
         self.canvas = FigureCanvasQTAgg(self.figure)
@@ -204,15 +207,16 @@ class LineWindow(QWidget):
         column.setContentsMargins(0, 0, 0, 0)
         self.no_closure = QLabel("Instrument without closure!")
         self.no_closure.setObjectName("lblError")
-        self.no_closure.setStyleSheet("color: red; font-weight: bold;")
+        self.no_closure.setProperty("role", "alarm")
         self.no_closure.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.no_closure.hide()
         column.addWidget(self.no_closure)
         column.addWidget(self.canvas, 1)
-        column.addWidget(NavigationToolbar2QT(self.canvas, plot))
+        column.addWidget(theme.graph_toolbar(self.canvas, plot))
         body = QSplitter(Qt.Orientation.Vertical)
         upper = QWidget()
         column = QVBoxLayout(upper)
+        column.setContentsMargins(14, 8, 14, 4)
         column.addLayout(lists, 1)
         column.addWidget(middle, 3)
         body.addWidget(upper)
@@ -222,7 +226,7 @@ class LineWindow(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(band)
         layout.addWidget(body, 1)
-        self.resize(1250, 900)
+        self.resize(1340, 900)
         self.refresh()
 
     # ---------------------------------------------------------------- display

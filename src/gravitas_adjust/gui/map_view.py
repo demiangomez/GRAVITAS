@@ -8,7 +8,7 @@ import threading
 from importlib.resources import files
 
 import numpy as np
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.cm import ScalarMappable
 from matplotlib.collections import LineCollection
 from matplotlib.colors import ListedColormap, Normalize
@@ -18,14 +18,12 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ..io.topography import CLASS_COLOURS, CLASS_LIMITS, shaded_image, topography
+from . import theme
 from .common import dialogs
 
-NORMAL = (0.15, 0.15, 0.15)
-NODE = (0.2, 0.2, 0.2)
-SELECTED = (1.0, 0.0, 1.0)
-WRONG = (1.0, 0.0, 0.0)
-SWITCHED_OFF = (0.0, 0.0, 1.0)
-POSITIVE, NEGATIVE = (0.80, 0.10, 0.10), (0.10, 0.30, 0.80)
+NORMAL = NODE = theme.TEXT
+SELECTED, WRONG, SWITCHED_OFF = theme.SELECTED, theme.ALARM_BORDER, theme.STEEL
+POSITIVE, NEGATIVE = theme.ERROR, theme.COBALT
 NO_RELIEF = (
     "The map is drawn without relief, because no elevation data could be read for this area: GRAVITAS could not download "
     "them from NOAA (no internet connection?) and there is no saved copy for this area on this computer. Connect to the "
@@ -81,7 +79,7 @@ class MapView(QWidget):
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.canvas.setObjectName("axMap")
         self.canvas.setMinimumSize(360, 260)  # a narrow window never squeezes the map away
-        self.toolbar = NavigationToolbar2QT(self.canvas, self)
+        self.toolbar = theme.graph_toolbar(self.canvas, self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.toolbar)
@@ -103,7 +101,7 @@ class MapView(QWidget):
         else:  # an empty project shows the world until the first stations exist
             self.lat_limits, self.lon_limits = (-70, 80), (-180, 180)
         self.ax = self.figure.add_subplot()
-        self.ax.set_facecolor((0.93, 0.93, 0.93))
+        self.ax.set_facecolor(theme.HOVER)
         self.ax.set_aspect("equal", adjustable="box")
         margin = max(self.lat_limits[1] - self.lat_limits[0], self.lon_limits[1] - self.lon_limits[0])
         for points in map_lines():
@@ -116,7 +114,7 @@ class MapView(QWidget):
             shown = np.where(near[:, None], points, np.nan)
             keep = near | np.roll(near, 1)
             x, y = project(shown[keep, 1], shown[keep, 0])
-            self.ax.plot(x, y, color=(0.35, 0.35, 0.35), linewidth=0.6, zorder=1)
+            self.ax.plot(x, y, color=theme.SECONDARY, linewidth=0.6, zorder=1)
         x, y = project(self.lat_limits, self.lon_limits)
         self.ax.set_xlim(x)
         self.ax.set_ylim(y)

@@ -40,7 +40,7 @@ class CompareWindow(QWidget):
         options = QHBoxLayout()
         options.addWidget(QLabel("Large gravity change if |old - new| > (mGal):"))
         options.addWidget(self.threshold)
-        options.addWidget(button("Compare", "cmdCompare", self.compare))
+        options.addWidget(button("Compare", "cmdCompare", self.compare, primary=True))
         for widget in (self.figures_button, self.save_button):
             widget.setEnabled(False)
             options.addWidget(widget)

@@ -7,7 +7,7 @@ import traceback
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QFontDatabase
+from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -19,8 +19,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-BLUE = QColor("#0000ff")
-FONTS = ["Arial", "Helvetica", "Liberation Sans", "DejaVu Sans"]
+from . import theme
+
+BLUE = QColor(theme.COBALT)
+FONTS = ["Arial", "Helvetica", "Liberation Sans", "DejaVu Sans"]  # of the graphs
 
 
 class Dialogs:
@@ -32,6 +34,8 @@ class Dialogs:
     def _box(self, icon, parent, title, text):
         box = QMessageBox(icon, title, text, parent=parent)
         box.setTextFormat(Qt.TextFormat.PlainText)
+        if icon != QMessageBox.Icon.Question:
+            theme.make_primary(box.addButton(QMessageBox.StandardButton.Ok))
         box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         return box
 
@@ -51,6 +55,8 @@ class Dialogs:
         for label in buttons:
             role = QMessageBox.ButtonRole.RejectRole if label == default else QMessageBox.ButtonRole.AcceptRole
             made[label] = box.addButton(label, role)
+            if label != default:
+                theme.make_primary(made[label])
         box.setDefaultButton(made[default])
         box.setEscapeButton(made[default])
         box.exec()
@@ -92,14 +98,17 @@ dialogs = Dialogs()
 
 
 def fixed_font() -> QFont:
-    font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
-    font.setPointSize(QApplication.font().pointSize())
-    return font
+    return theme.number_font(QApplication.font().pointSizeF())
 
 
-def button(text, tag, action, tooltip="") -> QPushButton:
-    """Button whose object name is the tag of the MATLAB control, so that both programs can be compared."""
+def button(text, tag, action, tooltip="", primary=False) -> QPushButton:
+    """Button whose object name is the tag of the MATLAB control, so that both programs can be compared.
+
+    primary: the main action of the window, in full colour.
+    """
     made = QPushButton(text)
+    if primary:
+        made.setProperty("kind", "primary")
     made.setObjectName(tag)
     made.setToolTip(tooltip)
     made.setAutoDefault(False)
@@ -120,7 +129,7 @@ def fill_list(widget: QListWidget, items, colours=None, backgrounds=None, curren
             item.setFont(font)
         if backgrounds and row in backgrounds:
             item.setBackground(QColor(backgrounds[row]))
-            item.setForeground(QColor("black"))
+            item.setForeground(QColor(theme.TEXT))
         widget.addItem(item)
     if current is not None and 0 <= current < widget.count():
         widget.setCurrentRow(current)

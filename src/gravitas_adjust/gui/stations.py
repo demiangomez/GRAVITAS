@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from ..core.distance import geodesic_distance
 from ..core.errors import GravitasError
 from ..core.station import Station, find_station
+from . import theme
 from .common import BLUE, busy, button, dialogs, fill_list, number
 
 NEAR_KM = 80
@@ -75,7 +76,7 @@ class StationsDialog(QDialog):
         right.addWidget(delete)
         right.addWidget(button("New Benchmark...", "cmdNew", self.create_station))
         text = "Select Benchmark" if self.choosing else "Save and Exit"
-        right.addWidget(button(text, "cmdSelect", self.finish))
+        right.addWidget(button(text, "cmdSelect", self.finish, primary=True))
         left = QVBoxLayout()
         left.addWidget(QLabel("Search Benchmark"))
         left.addWidget(self.search)
@@ -100,7 +101,7 @@ class StationsDialog(QDialog):
         for row, s in enumerate(self.stations):
             text = s.name
             if distance.get(id(s), math.inf) <= NEAR_KM:
-                text, colours[row] = f"{s.name} ({distance[id(s)]:.0f} km)", "green"
+                text, colours[row] = f"{s.name} ({distance[id(s)]:.0f} km)", theme.SUCCESS
             elif s.name in ag_names:
                 text, colours[row] = f"{s.name} (absolute)", BLUE
             texts.append(text)

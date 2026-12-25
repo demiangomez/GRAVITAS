@@ -102,6 +102,18 @@ def own_folder(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("GRAVITAS_DATA", str(tmp_path_factory.mktemp("user")))
 
 
+@pytest.fixture(scope="session")
+def qapp():
+    """The application as the program makes it, with its fonts and colours."""
+    import sys
+
+    from gravitas_adjust.app import make_application
+
+    made = make_application()
+    sys.excepthook = sys.__excepthook__
+    return made
+
+
 @pytest.fixture
 def main(qtbot, answers):
     from gravitas_adjust.gui.main_window import MainWindow

@@ -8,7 +8,6 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
-    QLabel,
     QLineEdit,
     QListWidget,
     QSplitter,
@@ -18,6 +17,7 @@ from PySide6.QtWidgets import (
 
 from ..core.errors import GravitasError
 from ..core.station import find_station
+from . import theme
 from .common import button, dialogs, fill_list, number
 from .map_view import MapView
 
@@ -72,11 +72,11 @@ class AbsoluteWindow(QWidget):
         inside.addLayout(buttons, 1)
 
         bottom = QHBoxLayout()
-        bottom.addWidget(button("Save", "cmdSave", self.save))
+        bottom.addWidget(button("Save", "cmdSave", self.save, primary=True))
         bottom.addWidget(button("Cancel", "cmdCancel", lambda: self.window().close()))
         left = QWidget()
         column = QVBoxLayout(left)
-        column.addWidget(QLabel("Absolute Gravity Benchmarks"))
+        column.addWidget(theme.section("Absolute Gravity Benchmarks"))
         column.addLayout(top, 1)
         column.addWidget(group, 2)
         column.addLayout(bottom)

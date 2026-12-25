@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 from ..core.adjustment import Network
 from ..core.errors import GravitasError
 from .adjust import without_closure
+from . import theme
 from .common import BLUE, busy, button, dialogs, fill_list
 from .map_view import NORMAL, SELECTED, WRONG, MapView
 from .plots import PlotWindow, draw_line_information, network_figure
@@ -97,7 +98,7 @@ class StatisticsWindow(QWidget):
         first.addWidget(button("Select line from Map...", "cmdSelectMap", self.select_on_map))
         first.addWidget(button("Zoom In", "cmdZoomIn", self.zoom))
         second.addWidget(button("Network Analysis Plot...", "cmdNetworkAnalysis", self.plot_network))
-        second.addWidget(button("Save", "cmdSave", self.save))
+        second.addWidget(button("Save", "cmdSave", self.save, primary=True))
         left = QWidget()
         column = QVBoxLayout(left)
         column.addWidget(info)
@@ -134,7 +135,7 @@ class StatisticsWindow(QWidget):
 
     def fill_lines(self, current):
         self.states = [self.state(line) for line in self.lines]
-        colours = {"large": "#ff6b6b", "no closure": "yellow"}
+        colours = {"large": theme.ALARM, "no closure": theme.CAUTION}
         backgrounds = {k: colours[s] for k, s in enumerate(self.states) if s}
         fill_list(self.line_list, [line.line_name for line in self.lines], backgrounds=backgrounds, current=current)
         self.sigma_label.setText(f"{3 * self.sigma:.3f} mGal")

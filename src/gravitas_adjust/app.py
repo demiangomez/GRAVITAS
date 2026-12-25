@@ -28,17 +28,15 @@ def make_application():
     import matplotlib
 
     matplotlib.use("QtAgg")
-    from PySide6.QtGui import QFont
     from PySide6.QtWidgets import QApplication
 
+    from .gui import theme
     from .gui.common import FONTS, show_unexpected_error
 
     matplotlib.rcParams.update({"font.family": "sans-serif", "font.sans-serif": FONTS, "font.size": 11})
     application = QApplication.instance() or QApplication(sys.argv[:1])
     application.setApplicationName("GRAVITAS")
-    font = QFont(FONTS)
-    font.setPointSize(max(application.font().pointSize(), 10))
-    application.setFont(font)
+    theme.apply(application)
     sys.excepthook = show_unexpected_error
     return application
 

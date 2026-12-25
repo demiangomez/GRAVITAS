@@ -36,6 +36,7 @@ from ..core.errors import GravitasError
 from ..core.geoid import Geoid, anomalies, undulations
 from ..core.loocv import loocv
 from ..io.solution import SolutionRow, filter_rows, write_kml, write_solution
+from . import theme
 from .common import BLUE, busy, button, dialogs, fill_list, fixed_font, number
 from .geoid_file import find_geoid
 from .map_view import NORMAL, SELECTED, SWITCHED_OFF, WRONG, MapView
@@ -143,7 +144,7 @@ class AdjustWindow(QWidget):
         line_buttons.addWidget(button("T/S", "cmdToggle", self.toggle_all, "Switch every line: on to off, off to on"))
         line_buttons.addWidget(button("Select from Map...", "cmdSelectMap", self.select_on_map))
         actions = QHBoxLayout()
-        actions.addWidget(button("Adjust Network", "cmdAdjust", self.adjust))
+        actions.addWidget(button("Adjust Network", "cmdAdjust", self.adjust, primary=True))
         actions.addWidget(button("View Solution", "cmdView", self.view))
         actions.addWidget(button("Output Result", "cmdOutput", self.output))
         statistics = QGroupBox("Adjustment Statistics")
@@ -163,7 +164,17 @@ class AdjustWindow(QWidget):
         self.map.draw_stations(lambda s: s.name in self.ag_active_or_not())
         split = QSplitter()
         split.addWidget(left)
-        split.addWidget(self.map)
+        self.cards = {
+            "sigma_0": theme.NumberCard("Variance of unit weight", theme.GRAVITY),
+            "chi2": theme.NumberCard("Chi-square test", theme.SUCCESS),
+            "dof": theme.NumberCard("Degrees of freedom", theme.LINE),
+            "residuals": theme.NumberCard("Residuals, st. dev.", theme.RESIDUAL, "mGal"),
+        }
+        right = QWidget()
+        column = QVBoxLayout(right)
+        column.addWidget(theme.number_row(self.cards.values()))
+        column.addWidget(self.map, 1)
+        split.addWidget(right)
         split.setStretchFactor(1, 1)
         split.setSizes([430, 900])
         QVBoxLayout(self).addWidget(split)
@@ -182,7 +193,7 @@ class AdjustWindow(QWidget):
     def fill_lines(self, current=None):
         names = [f"{line.line_name} ({' '.join(d.label for d in line.directions)})" for line in self.lines]
         off = {k: BLUE for k, active in enumerate(self.line_active) if not active}
-        yellow = {k: "yellow" for k, no_closure in enumerate(self.no_closure) if no_closure}
+        yellow = {k: theme.CAUTION for k, no_closure in enumerate(self.no_closure) if no_closure}
         fill_list(self.line_list, names, colours=off, backgrounds=yellow, current=current)
 
     def paint(self):
@@ -268,6 +279,10 @@ class AdjustWindow(QWidget):
             for name in r.instruments
         ]
         fill_list(self.stats_list, rows)
+        self.cards["sigma_0"].show_value(f"{r.sigma_0:.3f}")
+        self.cards["chi2"].show_value("Passed" if r.chi2_pass else "Not passed", alarm=not r.chi2_pass)
+        self.cards["dof"].show_value(r.dof)
+        self.cards["residuals"].show_value(f"{std(r.residuals[r.accepted]):.3f}")
         flagged = np.flatnonzero(~r.accepted & np.isfinite(r.residuals))
         flagged = flagged[np.argsort(-np.abs(r.residuals[flagged]), kind="stable")]
         self.outliers = [(r.differences[k], float(r.residuals[k])) for k in flagged]
@@ -476,7 +491,7 @@ class SaveDialog(QDialog):
         layout.addWidget(self.sigma, 1, 2)
         layout.addWidget(group, 2, 0, 1, 4)
         layout.addWidget(button("Save KML", "pushbutton3", self.save_kml), 3, 1)
-        layout.addWidget(button("Save", "cmdSave", self.save), 3, 2)
+        layout.addWidget(button("Save", "cmdSave", self.save, primary=True), 3, 2)
         self.resize(560, 260)
 
     def choose(self):

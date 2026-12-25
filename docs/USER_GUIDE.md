@@ -249,7 +249,7 @@ gravitas --example gravitas_example
 gravitas
 ```
 
-The main window opens with no working folder (Fig. 1).
+The main window opens with no working folder (Fig. 1). Its large buttons open the same windows as the menus, numbered in the order of the work; those that need a project are greyed out until a working folder is set.
 
 ![Main window of GRAVITAS before a project is opened.](user_guide_images/01_main_window_start.png){width=60%}
 
@@ -262,7 +262,7 @@ The main window opens with no working folder (Fig. 1).
 
 ![Project window of a new project.](user_guide_images/02_project_window.png){width=70%}
 
-The main window now shows the working folder and its description (Fig. 3), and the menus **Instruments**, **Lines** and **Gravity** are active. GRAVITAS created the folders `lines` and `instruments` and the file `database.json` inside `example_project`.
+The main window now shows the working folder and its description (Fig. 3), and the menus **Instruments**, **Lines** and **Gravity** and the large buttons are active. The four numbers count the gravimeters, lines, stations and AG stations saved in the project. GRAVITAS created the folders `lines` and `instruments` and the file `database.json` inside `example_project`.
 
 ![Main window with the example project open.](user_guide_images/03_main_window_project_open.png){width=60%}
 

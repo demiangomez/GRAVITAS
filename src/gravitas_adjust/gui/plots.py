@@ -5,7 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
+from matplotlib import rc_context, rcParamsDefault
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
 from matplotlib.figure import Figure
 from PySide6.QtCore import Qt
@@ -13,12 +14,13 @@ from PySide6.QtWidgets import QMainWindow
 from scipy.stats import norm
 
 from ..core.distance import geodesic_distance
+from . import theme
 from .map_view import degree_ticks
 
 STYLES = ("-", "--", ":", "-.")
-BLUE, ORANGE = "#0072bd", "#d95319"
-BAR = {"color": "#8fbbd9", "edgecolor": "#4d4d4d", "linewidth": 0.4}
-GRID = {"linewidth": 0.5, "alpha": 0.5}
+BLUE, ORANGE, LIMIT = theme.GRAVITY, theme.RESIDUAL, theme.ERROR
+BAR = {"color": theme.FROST, "edgecolor": theme.STEEL, "linewidth": 0.6}
+GRID = {"linewidth": 0.8, "color": theme.HOVER}
 CURVE = {"marker": "o", "mfc": "none", "ms": 5, "lw": 1}
 
 
@@ -32,7 +34,7 @@ class PlotWindow(QMainWindow):
         self.figure = Figure(layout="constrained")
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.setCentralWidget(self.canvas)
-        self.addToolBar(NavigationToolbar2QT(self.canvas, self))
+        self.addToolBar(theme.graph_toolbar(self.canvas, self))
         self.resize(*size)
 
 
@@ -78,11 +80,11 @@ def plot_deltas(ax, line, instrument, sigma=0.1):
     right = ax.twinx()
     handles = _steps(ax, deltas, "-", color=BLUE, label="Deltas")
     handles += _steps(right, residuals, "--", color=ORANGE, label="Residuals")
-    handles.append(right.axhline(3 * sigma, color="red", ls="--", lw=1, label="3σ limit"))
-    right.axhline(-3 * sigma, color="red", ls="--", lw=1)
+    handles.append(right.axhline(3 * sigma, color=LIMIT, ls="--", lw=1, label="3σ limit"))
+    right.axhline(-3 * sigma, color=LIMIT, ls="--", lw=1)
     for axis, points in ((ax, crosses), (right, residual_crosses)):
         if points:
-            axis.plot(*zip(*points), "xr", ms=9)
+            axis.plot(*zip(*points), "x", color=LIMIT, ms=9)
     ax.set_ylabel("Delta G [mGal]")
     right.set_ylabel("Residuals [mGal]", color=ORANGE)
     right.tick_params(axis="y", colors=ORANGE)
@@ -98,7 +100,7 @@ def plot_comparison(ax, line):
         deltas, crosses = with_inactive(line.deltas[i], line.status[i])
         _steps(ax, deltas, STYLES[k % 4], label=line.instruments[i])
         if crosses:
-            ax.plot(*zip(*crosses), "xr", ms=9)
+            ax.plot(*zip(*crosses), "x", color=LIMIT, ms=9)
     if used:
         ax.legend()
     ax.set_title("Instruments Delta Comparison", fontsize=11)
@@ -128,7 +130,7 @@ def plot_raw(ax, line, instrument):
         ax.plot(x, [o.reduced_g for o in found], STYLES[k % 4], label=direction.label, **CURVE)
         off = [(a, o.reduced_g) for a, o in zip(x, found) if not line.is_active(o)]
         if off:
-            ax.plot(*zip(*off), "xr", ms=9)
+            ax.plot(*zip(*off), "x", color=LIMIT, ms=9)
         curves += 1
     if curves:
         ax.legend()
@@ -149,7 +151,7 @@ def plot_line_time(ax, line, instrument, direction=None):
         if way != line.default_direction:  # the return trip comes back to the first station
             distance = distance[-1] - distance
         ax.plot(times, distance, STYLES[k % 4], label=way.label, **CURVE)
-        ax.vlines(times, 0, distance, colors="k", linestyles=":", linewidth=0.8)
+        ax.vlines(times, 0, distance, colors=theme.TERTIARY, linestyles=":", linewidth=0.8)
         for a, b, d0, d1 in zip(times, times[1:], distance, distance[1:]):
             hours = abs((b - a).total_seconds()) / 3600
             if hours > 0:
@@ -163,7 +165,7 @@ def plot_line_time(ax, line, instrument, direction=None):
                 ha="center", va="top",
             )
             if not line.is_active(o):
-                ax.plot([o.timestamp], [d], "xr", ms=9)
+                ax.plot([o.timestamp], [d], "x", color=LIMIT, ms=9)
         curves += 1
     if curves:
         ax.legend()
@@ -204,7 +206,7 @@ def histogram(ax, values, bins=None):
     sigma = np.std(values, ddof=1) if len(values) > 1 else 0
     if sigma > 0:
         x = np.linspace(values.mean() - 3 * sigma, values.mean() + 3 * sigma, 200)
-        ax.plot(x, norm.pdf(x, values.mean(), sigma) * len(values) * (edges[1] - edges[0]), color="red", lw=1.5)
+        ax.plot(x, norm.pdf(x, values.mean(), sigma) * len(values) * (edges[1] - edges[0]), color=LIMIT, lw=1.5)
     ax.grid(True, **GRID)
     ax.set_ylabel("Count")
 
@@ -222,7 +224,13 @@ def residuals_figure(figure, residuals, accepted):
 
 # ----------------------------------------------------------------------- LOOCV
 def loocv_figure(figure, results):
-    """Residual of each AG station with its 95 % interval, and box plot of the residuals."""
+    """Residual of each AG station with its 95 % interval, and box plot of the residuals, with the look of the papers."""
+    names = ("axes.edgecolor", "axes.labelcolor", "xtick.color", "ytick.color", "text.color", "axes.titlecolor")
+    with rc_context({name: rcParamsDefault[name] for name in names}):
+        _loocv_figure(figure, results)
+
+
+def _loocv_figure(figure, results):
     dark, grey, inside_colour, outside_colour = "0.1", "0.5", "#00aeeb", "#facc12"
     axes = figure.subplots(1, 2, sharey=True, width_ratios=[3, 1])
     names, good, values = [], 0, []
@@ -236,7 +244,7 @@ def loocv_figure(figure, results):
             axes[0].errorbar(k, r.residual, 2 * r.uncertainty, fmt="s", ms=6, lw=0.8, capsize=3, color=colour)
     for ax in axes:
         ax.axhline(0, ls="--", color=dark, lw=0.6)
-        ax.grid(True, **GRID)
+        ax.grid(True, linewidth=0.5, alpha=0.5, color=rcParamsDefault["grid.color"])
     axes[0].set_xticks(range(1, len(names) + 1), names, rotation=90)
     axes[0].set_xlim(0.5, len(names) + 0.5)
     axes[0].set_xlabel("Absolute gravity station")
@@ -287,7 +295,7 @@ def network_figure(figure, network, ag_names):
             ax.plot(layer[[a, b]], height[[a, b]], color=BLUE, lw=5 * weight / largest, alpha=0.6, zorder=1)
     absolute = np.array([name in ag_names for name in names])
     ax.scatter(layer[~absolute], height[~absolute], s=14, color=BLUE, zorder=2)
-    ax.scatter(layer[absolute], height[absolute], s=60, color="green", zorder=3)
+    ax.scatter(layer[absolute], height[absolute], s=60, color=theme.ABSOLUTE, zorder=3)
     for k, name in enumerate(names):
         ax.annotate(name, (layer[k], height[k]), xytext=(3, 3), textcoords="offset points", fontsize=8 if n < 300 else 5)
 
@@ -338,11 +346,11 @@ def comparison_figures(comparison):
     def by_station(figure):
         axes = figure.subplots(1, 4)
         columns = (
-            ("Gravity", "dg"), ("Uncertainty", "dsigma"), ("Free-air anomaly", "dfree_air"),
-            ("Bouguer anomaly", "dbouguer"),
+            ("Gravity", "dg", theme.GRAVITY), ("Uncertainty", "dsigma", theme.UNCERTAINTY),
+            ("Free-air anomaly", "dfree_air", theme.FREE_AIR), ("Bouguer anomaly", "dbouguer", theme.BOUGUER),
         )
-        for ax, (title, name) in zip(axes, columns):
-            ax.plot([getattr(c, name) for c in common], ".-", lw=0.7)
+        for ax, (title, name, colour) in zip(axes, columns):
+            ax.plot([getattr(c, name) for c in common], ".-", lw=0.7, color=colour)
             ax.set_title(title, fontsize=11)
             ax.set_xlabel("Station (alphabetical)")
             ax.grid(True, **GRID)

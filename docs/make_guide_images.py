@@ -126,7 +126,7 @@ def main():
 
     answers.give(EXAMPLE / "station_coordinates_gnss.txt", "Update 31 stations")
     window.update_coordinates()
-    box = QMessageBox(QMessageBox.Icon.Information, *answers.said[-1][1:])
+    box = common.dialogs._box(QMessageBox.Icon.Information, None, *answers.said[-1][1:])
     box.show()
     picture(box, "08_coordinates_updated.png")
     box.close()

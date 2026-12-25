@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QDialog, QHeaderView, QLabel, QTableWidget, QTable
 
 from ..core.errors import GravitasError
 from ..core.observation import matlab_number
+from . import theme
 from .common import button, dialogs
 
 COLUMNS = ("Line", "Start Station", "End Station", "Gravimeter", "Operator", "Date", "Line Status", "Load")
@@ -97,15 +98,15 @@ class TabletDialog(QDialog):
                 if column == len(COLUMNS) - 1:
                     item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsUserCheckable)
                     item.setCheckState(Qt.CheckState.Unchecked)
-                item.setBackground(QColor("#ccffcc" if self.allowed[row] else "#f7f7f7"))
-                item.setForeground(QColor("black"))
+                item.setBackground(QColor(theme.GOOD if self.allowed[row] else theme.HOVER))
+                item.setForeground(QColor(theme.TEXT))
                 self.table.setItem(row, column, item)
         layout = QVBoxLayout(self)
         layout.addWidget(
             QLabel("Lines highlighted in green are compatible with previously loaded lines, and can be loaded")
         )
         layout.addWidget(self.table)
-        layout.addWidget(button("Load", "LoadButton", self.load))
+        layout.addWidget(button("Load", "LoadButton", self.load, primary=True))
         self.resize(900, 420)
 
     def load(self):
