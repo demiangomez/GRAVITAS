@@ -45,8 +45,8 @@ values and the solution that you should obtain (`expected_solution.txt`).
 
 - Projects of the MATLAB version: open their folder. GRAVITAS imports them into a new folder and does not change them.
   This needs one more package: `uv tool install "gravitas-adjust[matlab]"`.
-- The free-air and Bouguer anomalies need the EGM2008 geoid grid (1 x 1 arc-minute, about 930 MB). GRAVITAS asks for it
-  the first time you save a solution.
+- The free-air and Bouguer anomalies need the EGM2008 geoid grid (1 x 1 arc-minute). GRAVITAS offers to download it
+  (828 MB, only once) the first time you save a solution, or you choose the file if you have it.
 - The relief of the maps is downloaded from NOAA (a few hundred kilobytes for each region) and kept on your computer. Set
   the environment variable `GRAVITAS_NO_DOWNLOAD` to 1 to avoid it.
 
