@@ -34,7 +34,7 @@ If you already use Python (3.11 or later): `pip install gravitas-adjust`.
 gravitas
 ```
 
-opens the program. To try it with a small network made with known gravity values:
+opens the program (if the command is not found, type `uv tool update-shell` and open a new window). To try it with a small network made with known gravity values:
 
 ```
 gravitas --example gravitas_example

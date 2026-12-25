@@ -29,7 +29,7 @@ GRAVITAS runs on macOS, Windows and Linux. You do not need to have Python or MAT
    uv tool install --python 3.13 gravitas-adjust
    ```
 
-4. Type `gravitas` to open the program. To update it later, type `uv tool upgrade gravitas-adjust`.
+4. Type `gravitas` to open the program. If the answer is that the command is not found, type `uv tool update-shell`, open a new window and try again. To update it later, type `uv tool upgrade gravitas-adjust`.
 
 If you already use Python (3.11 or later), `pip install gravitas-adjust` does the same.
 
