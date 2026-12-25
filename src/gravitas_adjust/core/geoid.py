@@ -96,4 +96,11 @@ def anomalies(gravity, lat, height, undulation):
 
 def undulations(geoid: Geoid, stations) -> np.ndarray:
     """Undulation of every station, rounded to 1 mm as interp_1min writes it (the anomalies use this value)."""
+    bad = [s.name for s in stations if not (abs(s.lat) <= 90 and abs(s.lon) <= 360)]
+    if bad:
+        raise GravitasError(
+            "coordinates",
+            f"Latitude or longitude missing or out of range for: {', '.join(bad)}. Correct them in the benchmark window "
+            "before saving the solution.",
+        )
     return np.array([round(geoid.undulation(s.lat, s.lon), 3) for s in stations])

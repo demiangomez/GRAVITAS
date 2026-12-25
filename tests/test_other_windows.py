@@ -321,3 +321,25 @@ def test_project_change_closes_windows(example, saved_example):
     first = example.project
     assert example.open_folder(first.folder)
     assert not example.windows and example.project is not first
+
+
+def test_map_without_relief(example, answers, monkeypatch):
+    from gravitas_adjust.gui.map_view import MapView
+
+    w = example.show_window(AbsoluteWindow)
+    monkeypatch.setenv("GRAVITAS_NO_DOWNLOAD", "0")
+    monkeypatch.setattr(MapView, "no_relief_told", False)
+    for _ in range(2):
+        w.map._draw_relief((None, None, None, "none"))
+    assert [s[1] for s in answers.said] == ["No relief on the map"]
+
+
+def test_coordinates_out_of_range():
+    from gravitas_adjust.core.errors import GravitasError
+    from gravitas_adjust.core.geoid import undulations
+    from gravitas_adjust.core.station import Station
+
+    bad = Station.from_coordinates("ab01", 0.0, 0.0, 0.0)
+    bad.lat = float("nan")
+    with pytest.raises(GravitasError, match="out of range for: ab01"):
+        undulations(None, [bad])

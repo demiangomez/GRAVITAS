@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 import threading
 from importlib.resources import files
 
@@ -18,6 +19,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ..io.topography import CLASS_COLOURS, CLASS_LIMITS, shaded_image, topography
+from .common import dialogs
 
 NORMAL = (0.15, 0.15, 0.15)
 NODE = (0.2, 0.2, 0.2)
@@ -25,6 +27,11 @@ SELECTED = (1.0, 0.0, 1.0)
 WRONG = (1.0, 0.0, 0.0)
 SWITCHED_OFF = (0.0, 0.0, 1.0)
 POSITIVE, NEGATIVE = (0.80, 0.10, 0.10), (0.10, 0.30, 0.80)
+NO_RELIEF = (
+    "The map is drawn without relief, because no elevation data could be read for this area: GRAVITAS could not download "
+    "them from NOAA (no internet connection?) and there is no saved copy for this area on this computer. Connect to the "
+    "internet and open the window again: the relief is downloaded once and then kept on this computer."
+)
 _STEPS = (0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 20, 30, 60)
 
 
@@ -64,6 +71,8 @@ class MapView(QWidget):
     """Map with its toolbar (zoom, pan, save figure)."""
 
     relief_ready = Signal(object)
+
+    no_relief_told = False  # the message is shown once, not in every window
 
     def __init__(self, stations, lines=(), parent=None):
         super().__init__(parent)
@@ -148,6 +157,9 @@ class MapView(QWidget):
         elevation, lon, lat, source = result
         self.relief_source = source
         if elevation is None:
+            if not MapView.no_relief_told and os.environ.get("GRAVITAS_NO_DOWNLOAD") != "1":
+                MapView.no_relief_told = True
+                dialogs.info(self.window(), "No relief on the map", NO_RELIEF)
             return
         image = shaded_image(elevation, lon, lat)
         # rows at equal steps of the projected latitude

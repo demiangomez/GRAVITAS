@@ -13,11 +13,11 @@ from __future__ import annotations
 import io
 import math
 import os
-import sys
 import urllib.request
-from pathlib import Path
 
 import numpy as np
+
+from .settings import user_folder
 
 MODELS = (("SRTM15+", "srtm15plus", "z", 240), ("ETOPO1", "etopo180", "altitude", 60))  # last: nodes per degree
 SERVER = "https://coastwatch.pfeg.noaa.gov/erddap/griddap"
@@ -28,17 +28,6 @@ CLASS_LIMITS = (0, 200, 500, 1000, 2000, 3000, 6000)  # m, one fixed scale for e
 _MIDDLES = np.array([[62, 206, 106], [223, 224, 167], [249, 211, 160], [230, 184, 87], [168, 154, 31], [156, 113, 7]])
 CLASS_COLOURS = 0.4 * _MIDDLES / 255 + 0.6
 SEA_COLOUR = (0.78, 0.89, 0.96)
-
-
-def user_folder() -> Path:
-    """Folder of this computer where the program keeps its downloads (elevations and the geoid grid)."""
-    if os.environ.get("GRAVITAS_DATA"):
-        return Path(os.environ["GRAVITAS_DATA"])
-    if sys.platform == "win32":
-        return Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "GRAVITAS"
-    if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "GRAVITAS"
-    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "gravitas"
 
 
 def topography(lon_limits, lat_limits):
