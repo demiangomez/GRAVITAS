@@ -11,12 +11,13 @@ import tempfile
 from pathlib import Path
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ["QT_SCALE_FACTOR"] = "2"  # sharp images: two pixels per point
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
 
 from conftest import EXAMPLE, LINES, TABLET, Answers, control, press  # noqa: E402
 from PySide6.QtCore import Qt  # noqa: E402
-from PySide6.QtWidgets import QDialog, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QDialog, QLabel, QMessageBox  # noqa: E402
 
 from gravitas_adjust.app import make_application  # noqa: E402
 
@@ -90,7 +91,7 @@ def main():
     scripts.append(describe)
     answers.give("Yes")
     window.open_folder(folder)
-    window.folder_label.setText("Working folder: /home/me/example_project (GRAVITAS example network)")
+    window.show_folder("GRAVITAS example network", "/home/me/example_project")
     picture(window, "03_main_window_project_open.png")
 
     instruments = window.show_window(main_window.InstrumentsWindow)
@@ -127,6 +128,7 @@ def main():
     answers.give(EXAMPLE / "station_coordinates_gnss.txt", "Update 31 stations")
     window.update_coordinates()
     box = common.dialogs._box(QMessageBox.Icon.Information, None, *answers.said[-1][1:])
+    box.findChild(QLabel, "qt_msgbox_label").setMinimumWidth(300)
     box.show()
     picture(box, "08_coordinates_updated.png")
     box.close()

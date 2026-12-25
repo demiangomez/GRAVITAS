@@ -41,7 +41,7 @@ from ..core.observation import Direction, Observation, epoch_of
 from ..core.station import find_station
 from ..io.line_file import Workbook, read_line_file, tablet_line_table
 from . import theme
-from .common import BLUE, busy, button, dialogs, fill_list, number
+from .common import MARK, busy, button, dialogs, fill_list, number
 from .plots import PlotWindow, plot_comparison, plot_deltas, plot_line_time, plot_raw
 from .stations import StationsDialog
 from .tablet import TabletDialog, tablet_lines
@@ -250,9 +250,9 @@ class LineWindow(QWidget):
         """Show the line as it is now."""
         kind = "modifying" if self.from_project else "New Line"
         self.heading.setText(f"Gravity Line - {kind}: {self.line.line_name}")
-        used = {k: BLUE for k, name in enumerate(self.names) if name in self.line.instruments}
+        used = {k: MARK for k, name in enumerate(self.names) if name in self.line.instruments}
         fill_list(self.instrument_list, self.names, colours=used, current=self.instrument_list.currentRow())
-        used = {k: BLUE for k, d in enumerate(DIRECTIONS) if d in self.line.directions}
+        used = {k: MARK for k, d in enumerate(DIRECTIONS) if d in self.line.directions}
         fill_list(
             self.direction_list, [d.label for d in DIRECTIONS], colours=used, current=self.direction_list.currentRow()
         )

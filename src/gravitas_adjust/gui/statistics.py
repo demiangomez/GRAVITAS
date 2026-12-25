@@ -19,7 +19,7 @@ from ..core.adjustment import Network
 from ..core.errors import GravitasError
 from .adjust import without_closure
 from . import theme
-from .common import BLUE, busy, button, dialogs, fill_list
+from .common import OFF, busy, button, dialogs, fill_list
 from .map_view import NORMAL, SELECTED, WRONG, MapView
 from .plots import PlotWindow, draw_line_information, network_figure
 
@@ -135,7 +135,7 @@ class StatisticsWindow(QWidget):
 
     def fill_lines(self, current):
         self.states = [self.state(line) for line in self.lines]
-        colours = {"large": theme.ALARM, "no closure": theme.CAUTION}
+        colours = {"large": theme.LARGE, "no closure": theme.CAUTION}
         backgrounds = {k: colours[s] for k, s in enumerate(self.states) if s}
         fill_list(self.line_list, [line.line_name for line in self.lines], backgrounds=backgrounds, current=current)
         self.sigma_label.setText(f"{3 * self.sigma:.3f} mGal")
@@ -151,13 +151,13 @@ class StatisticsWindow(QWidget):
 
     def fill_instruments(self, current=0):
         line = self.lines[self.line_list.currentRow()]
-        off = {i: BLUE for i in range(len(line.instruments)) if not line.status[i].any()}
+        off = {i: OFF for i in range(len(line.instruments)) if not line.status[i].any()}
         fill_list(self.instrument_list, line.instruments, colours=off, current=current)
         self.fill_stations()
 
     def fill_stations(self, current=None):
         line, i = self.lines[self.line_list.currentRow()], self.instrument_list.currentRow()
-        off = {j: BLUE for j in range(len(line.stations)) if i >= 0 and not line.status[i, j]}
+        off = {j: OFF for j in range(len(line.stations)) if i >= 0 and not line.status[i, j]}
         fill_list(self.station_list, [s.name for s in line.stations], colours=off, current=current)
 
     # ---------------------------------------------------------------- changes

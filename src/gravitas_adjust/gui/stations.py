@@ -20,7 +20,7 @@ from ..core.distance import geodesic_distance
 from ..core.errors import GravitasError
 from ..core.station import Station, find_station
 from . import theme
-from .common import BLUE, busy, button, dialogs, fill_list, number
+from .common import MARK, busy, button, dialogs, fill_list, number
 
 NEAR_KM = 80
 
@@ -103,7 +103,7 @@ class StationsDialog(QDialog):
             if distance.get(id(s), math.inf) <= NEAR_KM:
                 text, colours[row] = f"{s.name} ({distance[id(s)]:.0f} km)", theme.SUCCESS
             elif s.name in ag_names:
-                text, colours[row] = f"{s.name} (absolute)", BLUE
+                text, colours[row] = f"{s.name} (absolute)", MARK
             texts.append(text)
         names = [s.name for s in self.stations]
         row = names.index(current) if current in names else 0 if names else None

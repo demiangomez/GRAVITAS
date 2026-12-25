@@ -249,7 +249,7 @@ gravitas --example gravitas_example
 gravitas
 ```
 
-The main window opens with no working folder (Fig. 1). Its large buttons open the same windows as the menus, numbered in the order of the work; those that need a project are greyed out until a working folder is set.
+The main window opens with no working folder (Fig. 1). Its large buttons open the same windows as the menus, in the order of the work; those that need a project are greyed out until a working folder is set.
 
 ![Main window of GRAVITAS before a project is opened.](user_guide_images/01_main_window_start.png){width=60%}
 

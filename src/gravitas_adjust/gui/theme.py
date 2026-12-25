@@ -1,7 +1,8 @@
-"""Look of the program: the "Arctic" system of colours, fonts, borders and shadows, defined once for all the windows.
+"""Look of the program, defined once for all the windows: colours, fonts, borders and shadows.
 
-Light theme only. Each quantity has one colour in cards and graphs. Red is kept for errors, alarms and observations left
-out. The pale colours of the relief and the figure of the LOOCV are not part of the theme.
+Light theme with the scarlet and the greys of The Ohio State University (bux.osu.edu/color/primary-colors): scarlet for
+the banner, the icons and the buttons, white and greys for the rest, and no tints of scarlet. As scarlet is not a warning
+here, errors and alarms are orange. The colours of the relief and the figure of the LOOCV are not part of the theme.
 """
 
 from __future__ import annotations
@@ -13,23 +14,26 @@ from importlib.resources import as_file, files
 from PySide6.QtCore import QByteArray, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
-BLUE, BLUE_DARK, CYAN = "#0078D4", "#005A9E", "#0EA5E9"
-ICE, COBALT, STEEL, DEEP, FROST = "#E0F7FF", "#1D4ED8", "#3B82F6", "#1E3A5F", "#BAE6FD"
-SUCCESS, WARNING, ERROR = "#0F7B0F", "#EA580C", "#C42B1C"
-ALARM, ALARM_BORDER, CAUTION = "#FEE2E2", "#DC2626", "#FEF3C7"
-BACKGROUND, HOVER, CARD = "#F8FAFC", "#F1F5F9", "#FFFFFF"
-TEXT, SECONDARY, TERTIARY, DISABLED = "#1A1A1A", "#616161", "#94A3B8", "#A1A1A1"
-BORDER, BORDER_LIGHT = "#E0E0E0", "#F0F0F0"
+SCARLET, SCARLET_DARK, SCARLET_DARKEST = "#BA0C2F", "#70071C", "#4A0513"
+GREY, GREY_LIGHT, GREY_DARK = "#BFC6CB", "#DFE3E5", "#4A4F53"
+SUCCESS, ERROR = "#0F7B0F", "#C2410C"
+ALARM, ALARM_BORDER, CAUTION = "#FFF7ED", "#EA580C", "#FEF3C7"
+BACKGROUND, HOVER, CARD = "#F6F7F8", "#EFF1F2", "#FFFFFF"
+TEXT, SECONDARY, TERTIARY, DISABLED = "#212325", "#646A6E", "#868E92", "#A1A1A1"
+BORDER, BORDER_LIGHT = "#DFE3E5", "#EFF1F2"
 GOOD = "#ECFDF5"  # soft background of what can be used
-SELECTED = "#DB2777"  # station or line selected on a map
 
-# one colour for each quantity, in every card and graph
-GRAVITY, RESIDUAL, UNCERTAINTY = "#2563EB", "#D97706", "#7C3AED"
-FREE_AIR, BOUGUER = "#059669", "#92400E"
-INSTRUMENT, LINE, STATION, ABSOLUTE = "#0D9488", "#4F46E5", "#0891B2", "#CA8A04"
-SERIES = (GRAVITY, "#0D9488", UNCERTAINTY, BOUGUER, "#0891B2", "#65A30D", SELECTED)
+# marks on maps and lists
+LARGE, LARGE_LINE = "#FEE2E2", "#DC2626"  # large residuals, "in red" in the windows
+OFF, NEGATIVE = "#3B82F6", "#1D4ED8"  # switched off; negative residual, the opposite of scarlet
+SELECTED = "#0891B2"  # station or line selected on a map
+
+# one colour for each quantity, in every graph
+GRAVITY, RESIDUAL, LIMIT = GREY_DARK, SCARLET, SCARLET_DARK
+UNCERTAINTY, FREE_AIR, BOUGUER, ABSOLUTE = TERTIARY, SCARLET, SCARLET_DARK, SCARLET
+SERIES = (SCARLET, GREY_DARK, NEGATIVE, "#CA8A04", "#0D9488", TERTIARY, SCARLET_DARK)
 
 UI_FONTS = ("Segoe UI Variable Text", "Segoe UI", "Helvetica Neue", "Noto Sans", "Liberation Sans", "DejaVu Sans", "Arial")
 NUMBER_FONTS = ("Cascadia Code", "Consolas", "Menlo", "Liberation Mono", "DejaVu Sans Mono", "Courier New")
@@ -56,7 +60,7 @@ def ui_font(points, weight=QFont.Weight.DemiBold) -> QFont:
     return font
 
 
-# drawn for GRAVITAS on a grid of 24 x 24; {c} is the colour
+# drawn for GRAVITAS on a grid of 24 x 24
 ICONS = {
     "folder": '<path d="M3 7.5a2 2 0 0 1 2-2h4l2 2.3h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     "gravimeter": '<path d="M7 9h10v10a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19z"/><path d="M9.500 9V6h5v3M12 6V3.500"/>'
@@ -75,30 +79,60 @@ ICONS = {
 }
 
 
-def svg_pixmap(content: bytes, size, opacity=1.0) -> QPixmap:
-    """Sharp also on screens with two pixels per point."""
-    pixmap = QPixmap(2 * size, 2 * size)
+class Drawing(QWidget):
+    """One of the drawings of the program. It is painted as lines, not as an image, so it is sharp on every screen."""
+
+    def __init__(self, name, height, meaning):
+        super().__init__()
+        self.drawing = QSvgRenderer(QByteArray((files("gravitas_adjust") / "data" / name).read_bytes()), self)
+        shape = self.drawing.viewBoxF()
+        self.setFixedSize(round(height * shape.width() / shape.height()), height)
+        self.setAccessibleName(meaning)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.drawing.render(painter, QRectF(self.rect()))
+
+
+class PathLabel(QLabel):
+    """Name of a folder: a long one is shortened in the middle, so it does not widen the window."""
+
+    def __init__(self, text=""):
+        super().__init__(text)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+
+    def paintEvent(self, event):
+        shown = self.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideMiddle, self.width())
+        QPainter(self).drawText(self.rect(), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, shown)
+
+
+def svg_pixmap(content: bytes, size, opacity=1.0, scale=2) -> QPixmap:
+    """Image of a drawing with `scale` pixels per point."""
+    pixmap = QPixmap(scale * size, scale * size)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
     painter.setOpacity(opacity)
-    QSvgRenderer(QByteArray(content)).render(painter, QRectF(0, 0, 2 * size, 2 * size))
+    QSvgRenderer(QByteArray(content)).render(painter, QRectF(0, 0, scale * size, scale * size))
     painter.end()
-    pixmap.setDevicePixelRatio(2)
+    pixmap.setDevicePixelRatio(scale)
     return pixmap
 
 
-def icon(name, size=40, colour=COBALT) -> QIcon:
+def icon(name, size=40, colour=SCARLET) -> QIcon:
     drawing = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{colour}" stroke-width="1.6" '
         f'stroke-linecap="round" stroke-linejoin="round">{ICONS[name]}</svg>'
     ).encode()
-    made = QIcon(svg_pixmap(drawing, size))
-    made.addPixmap(svg_pixmap(drawing, size, 0.4), QIcon.Mode.Disabled)
+    made = QIcon()
+    for scale in (1, 2, 3):  # pixels per point of the screen
+        made.addPixmap(svg_pixmap(drawing, size, scale=scale))
+        made.addPixmap(svg_pixmap(drawing, size, 0.4, scale), QIcon.Mode.Disabled)
     return made
 
 
 def logo(size) -> QPixmap:
-    """The G of GRAVITAS: its bar ends in the arrow of gravity, and the ring joins the stations of a network.
+    """The G of GRAVITAS: its bar turns down into the arrow of gravity, and the ring joins the stations of a network.
 
     Up to 32 points it is drawn without the stations, which would not be seen.
     """
@@ -138,15 +172,14 @@ def section(text) -> QLabel:
 
 
 class NumberCard(QFrame):
-    """A quantity: name (unit), value in large digits, and a band of its colour on top."""
+    """A quantity: name (unit), value in large digits, and a scarlet band on top."""
 
-    def __init__(self, name, colour, unit=""):
+    def __init__(self, name, unit=""):
         super().__init__()
         self.setProperty("role", "card")
-        self.colour = colour
         band = QFrame()
         band.setFixedHeight(3)
-        band.setStyleSheet(f"background-color: {colour}; border: none; border-radius: 1px;")
+        band.setStyleSheet(f"background-color: {SCARLET}; border: none; border-radius: 1px;")
         self.title, self.value = QLabel(name.upper() + (f" ({unit})" if unit else "")), QLabel("–")
         self.title.setStyleSheet(f"color: {SECONDARY}; font-weight: 600;")
         self.value.setFont(number_font(20, bold=True))
@@ -162,7 +195,7 @@ class NumberCard(QFrame):
 
     def show_value(self, text, alarm=False):
         self.value.setText("–" if text is None else str(text))
-        self.value.setStyleSheet(f"color: {TERTIARY if text is None else ERROR if alarm else self.colour};")
+        self.value.setStyleSheet(f"color: {TERTIARY if text is None else ERROR if alarm else TEXT};")
         self.setProperty("alarm", bool(alarm))
         self.style().unpolish(self)
         self.style().polish(self)
@@ -173,8 +206,8 @@ def palette() -> QPalette:
     role = QPalette.ColorRole
     for name, colour in (
         (role.Window, BACKGROUND), (role.WindowText, TEXT), (role.Base, CARD), (role.AlternateBase, BACKGROUND),
-        (role.Text, TEXT), (role.Button, CARD), (role.ButtonText, TEXT), (role.Highlight, ICE),
-        (role.HighlightedText, DEEP), (role.ToolTipBase, CARD), (role.ToolTipText, TEXT), (role.Link, BLUE),
+        (role.Text, TEXT), (role.Button, CARD), (role.ButtonText, TEXT), (role.Highlight, GREY_LIGHT),
+        (role.HighlightedText, TEXT), (role.ToolTipBase, CARD), (role.ToolTipText, TEXT), (role.Link, SCARLET),
         (role.PlaceholderText, TERTIARY),
     ):
         made.setColor(name, QColor(colour))
@@ -189,11 +222,16 @@ QMainWindow, QDialog {{ background-color: {BACKGROUND}; }}
 QToolTip {{ background-color: {CARD}; color: {TEXT}; border: 1px solid {BORDER}; padding: 4px; }}
 QLabel[role="section"], QGroupBox {{ font-weight: 600; }}
 QLabel[role="secondary"] {{ color: {SECONDARY}; }}
-QLabel[role="brand"] {{ color: {COBALT}; }}
-QLabel[role="chip"] {{ color: {COBALT}; background-color: {ICE}; border-radius: 11px; padding: 3px 12px;
+QLabel[role="brand"] {{ color: {SCARLET}; }}
+QLabel[role="chip"] {{ color: {CARD}; background-color: {SCARLET_DARK}; border-radius: 11px; padding: 3px 12px;
     font-weight: 600; }}
 QLabel[role="alarm"] {{ color: {ERROR}; background-color: {ALARM}; border: 1px solid {ALARM_BORDER}; border-radius: 8px;
     padding: 4px; font-weight: 600; }}
+QFrame[role="banner"] {{ background-color: {SCARLET}; border: none; }}
+QFrame[role="banner"] QLabel[role="subtitle"] {{ color: {CARD}; }}
+QLabel[role="caption"] {{ color: {SECONDARY}; font-weight: 600; }}
+QLabel[role="project"] {{ color: {TEXT}; font-weight: 600; font-size: 17px; }}
+QFrame[role="tile"] {{ background-color: {HOVER}; border: none; border-radius: 12px; }}
 QFrame[role="header"] {{ background-color: {CARD}; border: none; border-bottom: 1px solid {BORDER}; }}
 QFrame[role="card"] {{ background-color: {CARD}; border: 1px solid {BORDER_LIGHT}; border-radius: 12px; }}
 QFrame[role="card"][alarm="true"] {{ background-color: {ALARM}; border: 1px solid {ALARM_BORDER}; }}
@@ -203,29 +241,29 @@ QGroupBox {{ background-color: {CARD}; border: 1px solid {BORDER_LIGHT}; border-
     padding: 6px; }}
 QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: 2px; top: 2px; color: {TEXT}; }}
 
-QPushButton {{ background-color: {CARD}; color: {COBALT}; border: 1px solid {BORDER}; border-radius: 8px;
+QPushButton {{ background-color: {CARD}; color: {SCARLET}; border: 1px solid {BORDER}; border-radius: 8px;
     padding: 6px 12px; min-height: 20px; font-weight: 600; }}
-QPushButton:hover {{ background-color: {HOVER}; border-color: {FROST}; }}
-QPushButton:pressed {{ background-color: {ICE}; border-color: {CYAN}; }}
-QPushButton:focus {{ border-color: {BLUE}; }}
+QPushButton:hover {{ background-color: {HOVER}; border-color: {GREY}; }}
+QPushButton:pressed {{ background-color: {GREY_LIGHT}; border-color: {SCARLET}; }}
+QPushButton:focus {{ border-color: {SCARLET}; }}
 QPushButton:disabled {{ color: {DISABLED}; background-color: {HOVER}; border-color: {BORDER_LIGHT}; }}
-QPushButton[kind="primary"] {{ background-color: {BLUE}; color: {CARD}; border: 1px solid {BLUE}; }}
-QPushButton[kind="primary"]:hover {{ background-color: {BLUE_DARK}; border-color: {BLUE_DARK}; }}
-QPushButton[kind="primary"]:pressed, QPushButton[kind="primary"]:focus {{ border-color: {DEEP}; }}
-QPushButton[kind="primary"]:pressed {{ background-color: {DEEP}; }}
+QPushButton[kind="primary"] {{ background-color: {SCARLET}; color: {CARD}; border: 1px solid {SCARLET}; }}
+QPushButton[kind="primary"]:hover {{ background-color: {SCARLET_DARK}; border-color: {SCARLET_DARK}; }}
+QPushButton[kind="primary"]:pressed, QPushButton[kind="primary"]:focus {{ border-color: {SCARLET_DARKEST}; }}
+QPushButton[kind="primary"]:pressed {{ background-color: {SCARLET_DARKEST}; }}
 QPushButton[kind="primary"]:disabled {{ background-color: {BORDER}; color: {SECONDARY}; border-color: {BORDER}; }}
 
-QToolButton[role="task"] {{ background-color: {CARD}; color: {TEXT}; border: 1px solid {BORDER_LIGHT};
+QToolButton[role="task"] {{ background-color: {CARD}; color: {GREY_DARK}; font-size: 17px; border: 1px solid {BORDER_LIGHT};
     border-radius: 16px; padding: 12px; font-weight: 600; }}
-QToolButton[role="task"]:hover {{ background-color: {HOVER}; border-color: {FROST}; }}
-QToolButton[role="task"]:focus {{ border: 2px solid {CYAN}; }}
-QToolButton[role="task"]:pressed {{ background-color: {ICE}; border: 2px solid {CYAN}; }}
+QToolButton[role="task"]:hover {{ background-color: {HOVER}; border-color: {GREY}; }}
+QToolButton[role="task"]:focus {{ border: 2px solid {SCARLET}; }}
+QToolButton[role="task"]:pressed {{ background-color: {GREY_LIGHT}; border: 2px solid {SCARLET}; }}
 QToolButton[role="task"]:disabled {{ color: {DISABLED}; }}
 
 QLineEdit, QPlainTextEdit, QComboBox, QDateTimeEdit {{ background-color: {CARD}; color: {TEXT};
     border: 1px solid {BORDER}; border-radius: 8px; padding: 4px 8px; }}
 QLineEdit, QComboBox, QDateTimeEdit {{ min-height: 20px; }}
-QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus, QDateTimeEdit:focus {{ border-color: {BLUE}; }}
+QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus, QDateTimeEdit:focus {{ border-color: {SCARLET}; }}
 QLineEdit:read-only {{ background-color: {HOVER}; }}
 QAbstractItemView QLineEdit {{ border-radius: 0; padding: 0 2px; min-height: 0; }}
 QComboBox::drop-down {{ border: none; width: 26px; }}
@@ -234,7 +272,7 @@ QComboBox::down-arrow {{ image: url("{icons}/chevron_down.svg"); width: 12px; he
 QListWidget, QTableWidget {{ background-color: {CARD}; border: 1px solid {BORDER}; border-radius: 8px; padding: 2px;
     gridline-color: {BORDER_LIGHT}; outline: none; }}
 QListWidget::item:hover {{ background-color: {HOVER}; }}
-QListWidget::item:selected, QTableWidget::item:selected {{ background-color: {ICE}; }}
+QListWidget::item:selected, QTableWidget::item:selected {{ background-color: {GREY_LIGHT}; }}
 QHeaderView, QTableCornerButton::section {{ background-color: {HOVER}; border: none; }}
 QHeaderView::section {{ background-color: {HOVER}; color: {SECONDARY}; border: none; border-bottom: 1px solid {BORDER};
     padding: 5px 3px; font-weight: 600; }}
@@ -244,28 +282,28 @@ QCheckBox::indicator, QRadioButton::indicator, QTableWidget::indicator {{ width:
     background-color: {CARD}; border: 1px solid {TERTIARY}; }}
 QCheckBox::indicator, QTableWidget::indicator {{ border-radius: 4px; }}
 QRadioButton::indicator {{ border-radius: 8px; }}
-QCheckBox::indicator:hover, QRadioButton::indicator:hover {{ border-color: {BLUE}; }}
-QCheckBox::indicator:checked, QTableWidget::indicator:checked {{ background-color: {BLUE}; border-color: {BLUE};
+QCheckBox::indicator:hover, QRadioButton::indicator:hover {{ border-color: {SCARLET}; }}
+QCheckBox::indicator:checked, QTableWidget::indicator:checked {{ background-color: {SCARLET}; border-color: {SCARLET};
     image: url("{icons}/check.svg"); }}
-QRadioButton::indicator:checked {{ background-color: {BLUE}; border-color: {BLUE}; image: url("{icons}/dot.svg"); }}
+QRadioButton::indicator:checked {{ background-color: {SCARLET}; border-color: {SCARLET}; image: url("{icons}/dot.svg"); }}
 
 QMenuBar {{ background-color: {CARD}; border-bottom: 1px solid {BORDER}; padding: 3px; }}
 QMenuBar::item {{ padding: 5px 11px; border-radius: 8px; background-color: transparent; }}
-QMenuBar::item:selected {{ background-color: {ICE}; color: {BLUE_DARK}; }}
+QMenuBar::item:selected {{ background-color: {GREY_LIGHT}; color: {SCARLET_DARK}; }}
 QMenuBar::item:disabled {{ color: {DISABLED}; }}
 QMenu {{ background-color: {CARD}; border: 1px solid {BORDER}; padding: 5px; }}
 QMenu::item {{ padding: 6px 22px; border-radius: 6px; }}
-QMenu::item:selected {{ background-color: {ICE}; color: {BLUE_DARK}; }}
+QMenu::item:selected {{ background-color: {GREY_LIGHT}; color: {SCARLET_DARK}; }}
 QMenu::item:disabled {{ color: {DISABLED}; }}
 
 QToolBar {{ background-color: {CARD}; border: none; spacing: 2px; padding: 2px; }}
 QToolBar QToolButton {{ border: none; border-radius: 8px; padding: 4px; }}
 QToolBar QToolButton:hover {{ background-color: {HOVER}; }}
-QToolBar QToolButton:checked, QToolBar QToolButton:pressed {{ background-color: {ICE}; }}
+QToolBar QToolButton:checked, QToolBar QToolButton:pressed {{ background-color: {GREY_LIGHT}; }}
 QStatusBar {{ background-color: {CARD}; color: {SECONDARY}; border-top: 1px solid {BORDER}; }}
 QSplitter::handle {{ background-color: transparent; }}
 QProgressBar {{ background-color: {HOVER}; border: none; border-radius: 6px; min-height: 12px; text-align: center; }}
-QProgressBar::chunk {{ background-color: {CYAN}; border-radius: 6px; }}
+QProgressBar::chunk {{ background-color: {SCARLET}; border-radius: 6px; }}
 QScrollBar:vertical {{ background-color: transparent; width: 11px; margin: 1px; }}
 QScrollBar:horizontal {{ background-color: transparent; height: 11px; margin: 1px; }}
 QScrollBar::handle {{ background-color: {TERTIARY}; border-radius: 4px; min-height: 28px; min-width: 28px; }}

@@ -5,8 +5,9 @@ from pathlib import Path
 
 import pytest
 from conftest import control, menu
-from PySide6.QtGui import QColor, QFontMetrics
-from PySide6.QtWidgets import QApplication, QPushButton, QToolButton
+from PySide6.QtCore import QPoint, QRectF
+from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPixmap, QRegion
+from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QToolButton, QWidget
 
 import gravitas_adjust
 from gravitas_adjust.gui import theme
@@ -48,8 +49,10 @@ def contrast(one, other):
 
 @pytest.mark.parametrize(
     "text, behind",
-    [(theme.TEXT, theme.BACKGROUND), (theme.SECONDARY, theme.CARD), (theme.CARD, theme.BLUE), (theme.COBALT, theme.CARD),
-     (theme.COBALT, theme.ICE), (theme.ERROR, theme.ALARM), (theme.TEXT, theme.CAUTION), (theme.DEEP, theme.ICE)],
+    [(theme.TEXT, theme.BACKGROUND), (theme.SECONDARY, theme.CARD), (theme.CARD, theme.SCARLET),
+     (theme.SCARLET, theme.CARD), (theme.SCARLET_DARK, theme.GREY_LIGHT), (theme.ERROR, theme.ALARM),
+     (theme.TEXT, theme.CAUTION), (theme.TEXT, theme.GREY_LIGHT), (theme.GREY_DARK, theme.CARD),
+     (theme.CARD, theme.SCARLET_DARK)],
 )
 def test_text_can_be_read(text, behind):
     assert contrast(text, behind) >= 4.5  # WCAG 2, level AA, normal text
@@ -115,17 +118,68 @@ def test_result_cards(example):
     assert "mGal" in w.cards["residuals"].title.text()
 
 
+def bar_and_arrow(content):
+    """Middle of the white stem just above the arrow, and column of the tip of the arrow (the drawing is 128 wide)."""
+    image = theme.svg_pixmap(content, 128, scale=8).toImage()
+    is_mark = [[image.pixelColor(x, y).name().upper() == theme.GREY for x in range(320, 640)] for y in range(400, 800)]
+    rows = [k for k, row in enumerate(is_mark) if sum(row) > 100]
+    tip = [x for x, on in enumerate(is_mark[max(k for k, row in enumerate(is_mark) if any(row[100:300]))]) if on]
+    above = [x for x in range(320, 640) if image.pixelColor(x, 400 + rows[0] - 6).name().upper() == "#FFFFFF"]
+    return (above[0] + above[-1]) / 2 / 8, (320 + (tip[0] + tip[-1]) / 2) / 8
+
+
+@pytest.mark.parametrize("name", ["logo.svg", "logo_small.svg", "logo_banner.svg"])
+def test_bar_of_the_logo_ends_in_the_middle_of_the_arrow(qapp, name):
+    stem, tip = bar_and_arrow((Path(gravitas_adjust.__file__).parent / "data" / name).read_bytes())
+    assert abs(stem - tip) < 0.5
+
+
 def test_logo_on_the_first_window(main, qapp):
-    label = control(main, "logo")
-    assert label.isVisible() and not label.pixmap().isNull()
-    assert label.width() >= 64 and label.height() >= 64  # complete
-    image = label.pixmap().toImage()
-    seen = {image.pixelColor(x, y).name().upper() for x in range(0, 128, 2) for y in range(0, 128, 2)}
-    assert {theme.COBALT, "#FFFFFF", "#7DD3FC"} <= seen
+    """Complete, and drawn again at the resolution of the screen instead of enlarging an image."""
+    for name in ("logo", "wordmark"):
+        drawing = control(main, name)
+        assert drawing.isVisible() and drawing.drawing.isValid()
+        size = drawing.size()
+        assert drawing.parentWidget().rect().contains(drawing.geometry())
+        sharp = QPixmap(4 * size)
+        sharp.setDevicePixelRatio(4)
+        sharp.fill(QColor(theme.SCARLET))
+        drawing.render(sharp, QPoint(), QRegion(), QWidget.RenderFlag(0))
+        direct = QPixmap(4 * size)
+        direct.fill(QColor(theme.SCARLET))
+        painter = QPainter(direct)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        drawing.drawing.render(painter, QRectF(direct.rect()))
+        painter.end()
+        shown, wanted = sharp.toImage(), direct.toImage()
+        points = [(x, y) for x in range(0, shown.width(), 3) for y in range(0, shown.height(), 3)]
+        different = sum(shown.pixel(x, y) != wanted.pixel(x, y) for x, y in points)
+        assert different < 0.005 * len(points), (name, different, len(points))
     assert not qapp.windowIcon().isNull() and {s.width() for s in qapp.windowIcon().availableSizes()} >= {16, 32, 256}
 
 
-def test_main_button_of_a_message_is_blue(qapp):
+def test_folder_card(main, saved_example):
+    assert (main.project_label.text(), main.folder_label.text()[:6]) == ("Not set", "Choose")
+    assert main.open_folder(saved_example)
+    assert main.project_label.text() == main.project.description
+    assert main.folder_label.text() == main.folder_label.toolTip() == str(main.project.folder)
+    width = main.width()
+    main.show_folder("Name", "/home/me/" + 40 * "long_folder/")
+    for _ in range(5):  # the change goes up one layout at a time
+        QApplication.processEvents()
+    assert main.width() == width
+    assert main.folder_label.minimumSizeHint().width() > 2 * width  # it would not fit
+    assert main.centralWidget().layout().totalMinimumSize().width() <= width
+
+
+def test_title_of_the_tasks_in_line_with_the_card(main):
+    title = next(label for label in main.findChildren(QLabel) if label.text() == "Main tasks")
+    first = control(main, "task_mnuAddInstrument")
+    assert title.mapTo(main, title.rect().topLeft()).x() == first.mapTo(main, first.rect().topLeft()).x()
+    assert title.indent() == 16  # the radius of the corners of the buttons
+
+
+def test_main_button_of_a_message_is_scarlet(qapp):
     from PySide6.QtWidgets import QMessageBox
 
     from gravitas_adjust.gui.common import dialogs
@@ -134,5 +188,5 @@ def test_main_button_of_a_message_is_blue(qapp):
     box.show()
     QApplication.processEvents()
     made = box.button(QMessageBox.StandardButton.Ok)
-    assert made.grab().toImage().pixelColor(12, made.height() // 2).name().upper() == theme.BLUE
+    assert made.grab().toImage().pixelColor(12, made.height() // 2).name().upper() == theme.SCARLET
     box.close()

@@ -22,8 +22,8 @@ from . import theme
 from .common import dialogs
 
 NORMAL = NODE = theme.TEXT
-SELECTED, WRONG, SWITCHED_OFF = theme.SELECTED, theme.ALARM_BORDER, theme.STEEL
-POSITIVE, NEGATIVE = theme.ERROR, theme.COBALT
+SELECTED, WRONG, SWITCHED_OFF = theme.SELECTED, theme.LARGE_LINE, theme.OFF
+POSITIVE, NEGATIVE = theme.SCARLET, theme.NEGATIVE
 NO_RELIEF = (
     "The map is drawn without relief, because no elevation data could be read for this area: GRAVITAS could not download "
     "them from NOAA (no internet connection?) and there is no saved copy for this area on this computer. Connect to the "

@@ -21,7 +21,8 @@ from PySide6.QtWidgets import (
 
 from . import theme
 
-BLUE = QColor(theme.COBALT)
+OFF = QColor(theme.OFF)  # stations, gravimeters and lines switched off
+MARK = QColor(theme.SCARLET)  # what has data, absolute stations
 FONTS = ["Arial", "Helvetica", "Liberation Sans", "DejaVu Sans"]  # of the graphs
 
 

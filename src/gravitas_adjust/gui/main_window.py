@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 from PySide6.QtCore import QEvent, QSize, Qt
-from PySide6.QtGui import QAction, QFont
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
@@ -103,15 +103,19 @@ class MainWindow(QMainWindow):
         inside.setSpacing(14)
         inside.addWidget(self._project_card())
         self.numbers = {
-            "instruments": theme.NumberCard("Gravimeters", theme.INSTRUMENT),
-            "lines": theme.NumberCard("Gravity lines", theme.LINE),
-            "stations": theme.NumberCard("Stations", theme.STATION),
-            "ag_stations": theme.NumberCard("AG stations", theme.ABSOLUTE),
+            "instruments": theme.NumberCard("Gravimeters"),
+            "lines": theme.NumberCard("Gravity lines"),
+            "stations": theme.NumberCard("Stations"),
+            "ag_stations": theme.NumberCard("AG stations"),
         }
         for card in self.numbers.values():
             theme.shadow(card)
         inside.addWidget(theme.number_row(self.numbers.values()))
-        inside.addWidget(theme.section("What do you want to do?"))
+        title = theme.section("Main tasks")
+        title.setFont(theme.ui_font(13))
+        title.setIndent(16)  # where the rounded corner of the buttons ends, in line with the card of the project
+        inside.addSpacing(4)
+        inside.addWidget(title)
         inside.addLayout(self._tasks())
         inside.addStretch(1)
         credit = QLabel("Geodesy and Geodynamics Group | School of Earth Sciences | The Ohio State University")
@@ -120,28 +124,27 @@ class MainWindow(QMainWindow):
         inside.addWidget(credit)
         page.addLayout(inside, 1)
         self.setCentralWidget(body)
-        self.resize(940, 640)
+        self.resize(940, 690)
 
     def _header(self):
         header = QFrame()
-        header.setProperty("role", "header")
+        header.setProperty("role", "banner")
         row = QHBoxLayout(header)
         row.setContentsMargins(24, 12, 24, 12)
-        row.setSpacing(16)
-        logo = QLabel()
+        row.setSpacing(20)
+        logo = theme.Drawing("logo_banner.svg", 72, "Logo of GRAVITAS")
         logo.setObjectName("logo")
-        logo.setPixmap(theme.logo(64))
-        logo.setAccessibleName("Logo of GRAVITAS")
         row.addWidget(logo)
         names = QVBoxLayout()
-        names.setSpacing(0)
-        name = QLabel("GRAVITAS")
-        name.setFont(theme.ui_font(26, QFont.Weight.Bold))
-        name.setProperty("role", "brand")
+        names.setSpacing(5)
+        name = theme.Drawing("wordmark.svg", 34, "GRAVITAS")
+        name.setObjectName("wordmark")
         subtitle = QLabel("Gravity adjustment program")
-        subtitle.setProperty("role", "secondary")
+        subtitle.setProperty("role", "subtitle")
+        names.addStretch(1)
         names.addWidget(name)
         names.addWidget(subtitle)
+        names.addStretch(1)
         row.addLayout(names, 1)
         version = QLabel(f"Version {__version__}")
         version.setProperty("role", "chip")
@@ -154,12 +157,39 @@ class MainWindow(QMainWindow):
         theme.shadow(card)
         row = QHBoxLayout(card)
         row.setContentsMargins(16, 12, 16, 12)
-        self.folder_label = QLabel("Working folder: Not set!")
+        row.setSpacing(16)
+        tile = QFrame()
+        tile.setProperty("role", "tile")
+        tile.setFixedSize(56, 56)
+        drawing = QLabel()
+        drawing.setPixmap(theme.icon("folder").pixmap(QSize(32, 32), self.devicePixelRatioF()))
+        drawing.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        within = QVBoxLayout(tile)
+        within.setContentsMargins(0, 0, 0, 0)
+        within.addWidget(drawing)
+        row.addWidget(tile)
+        texts = QVBoxLayout()
+        texts.setSpacing(1)
+        caption = QLabel("WORKING FOLDER")
+        caption.setProperty("role", "caption")
+        caption.setFont(theme.ui_font(10))
+        self.project_label = theme.PathLabel()
+        self.project_label.setProperty("role", "project")
+        self.folder_label = theme.PathLabel()
         self.folder_label.setObjectName("lblFolder")
-        self.folder_label.setWordWrap(True)
-        row.addWidget(self.folder_label, 1)
+        self.folder_label.setProperty("role", "secondary")
+        for label in (caption, self.project_label, self.folder_label):
+            texts.addWidget(label)
+        row.addLayout(texts, 1)
+        self.show_folder("Not set", "Choose the folder of your project to start")
         row.addWidget(button("Set working folder...", "openProject", self.set_working_folder, primary=True))
         return card
+
+    def show_folder(self, name, path):
+        """Name of the project in large letters, and its folder below; the whole path is in the tooltip."""
+        self.project_label.setText(name)
+        self.folder_label.setText(path)
+        self.folder_label.setToolTip(path)
 
     def _tasks(self):
         """Large buttons for the menus used most, in the order of the work. Each one is the same action as its menu."""
@@ -168,11 +198,11 @@ class MainWindow(QMainWindow):
         self.project_tasks = []
         for k, (text, drawing, tag, needs_project) in enumerate(
             (
-                ("1. Gravimeters", "gravimeter", "mnuAddInstrument", True),
-                ("2. Gravity lines", "line", "mnuGravityLine", True),
-                ("3. Station coordinates", "coordinates", "mnuUpdateCoordinates", True),
-                ("4. Absolute gravity", "absolute", "mnuAbsoluteGravity", True),
-                ("5. Network adjustment", "adjust", "mnuAdjust", True),
+                ("Gravimeters", "gravimeter", "mnuAddInstrument", True),
+                ("Gravity lines", "line", "mnuGravityLine", True),
+                ("Station coordinates", "coordinates", "mnuUpdateCoordinates", True),
+                ("Absolute gravity", "absolute", "mnuAbsoluteGravity", True),
+                ("Network adjustment", "adjust", "mnuAdjust", True),
                 ("Line statistics", "statistics", "cmdLineStats", True),
                 ("Benchmarks", "station", "mnuAddEditRemoveBenchmark", True),
                 ("Compare two solutions", "compare", "mnuCompareSolutions", False),
@@ -187,7 +217,7 @@ class MainWindow(QMainWindow):
             task.setIconSize(QSize(40, 40))
             task.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
             task.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            task.setFixedHeight(118)
+            task.setFixedHeight(126)
             task.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             task.clicked.connect(lambda checked=False, action=action: action.trigger())
             theme.shadow(task)
@@ -310,8 +340,7 @@ class MainWindow(QMainWindow):
             return False
         self.close_project_windows()
         self.project = project
-        description = f" ({project.description})" if project.description else ""
-        self.folder_label.setText(f"Working folder: {project.folder}{description}")
+        self.show_folder(project.description or Path(project.folder).name, str(project.folder))
         for menu in self.project_menus:
             menu.setEnabled(True)
         for task in self.project_tasks:

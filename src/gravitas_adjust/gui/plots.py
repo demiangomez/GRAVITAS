@@ -18,8 +18,8 @@ from . import theme
 from .map_view import degree_ticks
 
 STYLES = ("-", "--", ":", "-.")
-BLUE, ORANGE, LIMIT = theme.GRAVITY, theme.RESIDUAL, theme.ERROR
-BAR = {"color": theme.FROST, "edgecolor": theme.STEEL, "linewidth": 0.6}
+GRAVITY, RESIDUAL, LIMIT = theme.GRAVITY, theme.RESIDUAL, theme.LIMIT
+BAR = {"color": theme.GREY, "edgecolor": theme.SECONDARY, "linewidth": 0.6}
 GRID = {"linewidth": 0.8, "color": theme.HOVER}
 CURVE = {"marker": "o", "mfc": "none", "ms": 5, "lw": 1}
 
@@ -78,16 +78,16 @@ def plot_deltas(ax, line, instrument, sigma=0.1):
     deltas, crosses = with_inactive(line.deltas[i], line.status[i])
     residuals, residual_crosses = with_inactive(line.residuals[i], line.status[i])
     right = ax.twinx()
-    handles = _steps(ax, deltas, "-", color=BLUE, label="Deltas")
-    handles += _steps(right, residuals, "--", color=ORANGE, label="Residuals")
+    handles = _steps(ax, deltas, "-", color=GRAVITY, label="Deltas")
+    handles += _steps(right, residuals, "--", color=RESIDUAL, label="Residuals")
     handles.append(right.axhline(3 * sigma, color=LIMIT, ls="--", lw=1, label="3σ limit"))
     right.axhline(-3 * sigma, color=LIMIT, ls="--", lw=1)
     for axis, points in ((ax, crosses), (right, residual_crosses)):
         if points:
             axis.plot(*zip(*points), "x", color=LIMIT, ms=9)
     ax.set_ylabel("Delta G [mGal]")
-    right.set_ylabel("Residuals [mGal]", color=ORANGE)
-    right.tick_params(axis="y", colors=ORANGE)
+    right.set_ylabel("Residuals [mGal]", color=RESIDUAL)
+    right.tick_params(axis="y", colors=RESIDUAL)
     ax.set_title(f"{title} (drift rate: {line.drifts[i]:.4f} mGal/h)", fontsize=11)
     _station_axis(ax, names)
     ax.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.12), ncols=3, frameon=False, fontsize=9)
@@ -292,9 +292,9 @@ def network_figure(figure, network, ag_names):
     largest = edges.data.max(initial=1)
     for a, b, weight in zip(edges.row, edges.col, edges.data):
         if a < b:
-            ax.plot(layer[[a, b]], height[[a, b]], color=BLUE, lw=5 * weight / largest, alpha=0.6, zorder=1)
+            ax.plot(layer[[a, b]], height[[a, b]], color=GRAVITY, lw=5 * weight / largest, alpha=0.6, zorder=1)
     absolute = np.array([name in ag_names for name in names])
-    ax.scatter(layer[~absolute], height[~absolute], s=14, color=BLUE, zorder=2)
+    ax.scatter(layer[~absolute], height[~absolute], s=14, color=GRAVITY, zorder=2)
     ax.scatter(layer[absolute], height[absolute], s=60, color=theme.ABSOLUTE, zorder=3)
     for k, name in enumerate(names):
         ax.annotate(name, (layer[k], height[k]), xytext=(3, 3), textcoords="offset points", fontsize=8 if n < 300 else 5)

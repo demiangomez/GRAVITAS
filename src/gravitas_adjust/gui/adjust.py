@@ -37,7 +37,7 @@ from ..core.geoid import Geoid, anomalies, undulations
 from ..core.loocv import loocv
 from ..io.solution import SolutionRow, filter_rows, write_kml, write_solution
 from . import theme
-from .common import BLUE, busy, button, dialogs, fill_list, fixed_font, number
+from .common import OFF, busy, button, dialogs, fill_list, fixed_font, number
 from .geoid_file import find_geoid
 from .map_view import NORMAL, SELECTED, SWITCHED_OFF, WRONG, MapView
 from .plots import PlotWindow, loocv_figure, residuals_figure
@@ -165,10 +165,10 @@ class AdjustWindow(QWidget):
         split = QSplitter()
         split.addWidget(left)
         self.cards = {
-            "sigma_0": theme.NumberCard("Variance of unit weight", theme.GRAVITY),
-            "chi2": theme.NumberCard("Chi-square test", theme.SUCCESS),
-            "dof": theme.NumberCard("Degrees of freedom", theme.LINE),
-            "residuals": theme.NumberCard("Residuals, st. dev.", theme.RESIDUAL, "mGal"),
+            "sigma_0": theme.NumberCard("Variance of unit weight"),
+            "chi2": theme.NumberCard("Chi-square test"),
+            "dof": theme.NumberCard("Degrees of freedom"),
+            "residuals": theme.NumberCard("Residuals, st. dev.", "mGal"),
         }
         right = QWidget()
         column = QVBoxLayout(right)
@@ -187,12 +187,12 @@ class AdjustWindow(QWidget):
 
     # ------------------------------------------------------------------ lists
     def fill_ag(self, current=None):
-        off = {k: BLUE for k, s in enumerate(self.ag_stations) if s.name not in self.ag_active}
+        off = {k: OFF for k, s in enumerate(self.ag_stations) if s.name not in self.ag_active}
         fill_list(self.ag_list, [s.name for s in self.ag_stations], colours=off, current=current)
 
     def fill_lines(self, current=None):
         names = [f"{line.line_name} ({' '.join(d.label for d in line.directions)})" for line in self.lines]
-        off = {k: BLUE for k, active in enumerate(self.line_active) if not active}
+        off = {k: OFF for k, active in enumerate(self.line_active) if not active}
         yellow = {k: theme.CAUTION for k, no_closure in enumerate(self.no_closure) if no_closure}
         fill_list(self.line_list, names, colours=off, backgrounds=yellow, current=current)
 
