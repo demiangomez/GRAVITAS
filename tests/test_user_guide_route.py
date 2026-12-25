@@ -65,7 +65,7 @@ def test_route(main, answers, dialog_script, tmp_path, qtbot):
         available = control(absolute, "lstAllBench")
         available.setCurrentItem(available.findItems(name, Qt.MatchFlag.MatchExactly)[0])
         press(absolute, "cmdAdd")
-        control(absolute, "txtAbsGrav").setText(gravity)
+        control(absolute, "txtAbsGrav").setText(f"{float(gravity):.3f}")  # as the guide says
         control(absolute, "txtUncert").setText(uncertainty)
         press(absolute, "cmdSaveValue")
     press(absolute, "cmdSave")
@@ -80,7 +80,8 @@ def test_route(main, answers, dialog_script, tmp_path, qtbot):
     assert len(expected) == len(rows) == 31
     for e in expected:
         r = rows[e.station]
-        assert abs(r.g - e.g) < 6e-4 and abs(r.sigma - e.sigma) < 6e-4 and abs(r.height - e.height) < 6e-4, e.station
+        got = f"{r.lat:.8f} {r.lon:.8f} {r.height:.3f} {r.g:.3f} {r.sigma:.3f}"
+        assert got == f"{e.lat:.8f} {e.lon:.8f} {e.height:.3f} {e.g:.3f} {e.sigma:.3f}", e.station
 
     # a second visit reads the same network from the files
     before = [np.concatenate(line.deltas) for line in main.project.lines]
