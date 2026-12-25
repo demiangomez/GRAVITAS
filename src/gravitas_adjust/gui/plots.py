@@ -194,13 +194,13 @@ def draw_line_information(figure, line, kind, sigma):
 
 
 # ------------------------------------------------------------------ histograms
-def histogram(ax, values):
+def histogram(ax, values, bins=None):
     """Histogram with the normal curve of the same mean and standard deviation (histfit)."""
     values = np.asarray(values, dtype=float)
     values = values[np.isfinite(values)]
     if not len(values):
         return
-    _, edges, _ = ax.hist(values, bins=int(np.ceil(np.sqrt(len(values)))), **BAR)
+    _, edges, _ = ax.hist(values, bins=bins or int(np.ceil(np.sqrt(len(values)))), **BAR)
     sigma = np.std(values, ddof=1) if len(values) > 1 else 0
     if sigma > 0:
         x = np.linspace(values.mean() - 3 * sigma, values.mean() + 3 * sigma, 200)

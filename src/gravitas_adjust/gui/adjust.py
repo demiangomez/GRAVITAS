@@ -288,11 +288,15 @@ class AdjustWindow(QWidget):
         )
 
     def show_residuals(self, r):
-        self._close(self.residuals_window)
-        self.residuals_window = PlotWindow("Adjustment residuals")
-        self.residuals_window.destroyed.connect(lambda: setattr(self, "residuals_window", None))
-        residuals_figure(self.residuals_window.figure, r.residuals, r.accepted)
-        self.residuals_window.show()
+        old, self.residuals_window = self.residuals_window, None
+        if old is not None:  # its signal arrives late and must not forget the new window
+            old.destroyed.disconnect()
+            old.close()
+        window = PlotWindow("Adjustment residuals")
+        window.destroyed.connect(lambda: setattr(self, "residuals_window", None))
+        residuals_figure(window.figure, r.residuals, r.accepted)
+        window.show()
+        self.residuals_window = window
 
     def show_warnings(self, r):
         self._close(self.warnings_box)

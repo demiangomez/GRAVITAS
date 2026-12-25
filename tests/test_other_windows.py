@@ -1,0 +1,323 @@
+"""Stations, gravimeters, absolute gravity, statistics, adjustment, comparison and the menus."""
+
+import shutil
+import zipfile
+
+import numpy as np
+import pytest
+import xlrd
+from conftest import EXAMPLE, control, menu, press
+
+from gravitas_adjust.core.station import find_station
+from gravitas_adjust.gui.absolute import AbsoluteWindow
+from gravitas_adjust.gui.adjust import AdjustWindow
+from gravitas_adjust.gui.compare import CompareWindow
+from gravitas_adjust.gui.instruments import InstrumentsWindow
+from gravitas_adjust.gui.map_view import project
+from gravitas_adjust.gui.statistics import StatisticsWindow
+from gravitas_adjust.io.project import Project
+
+
+def ppp_file(path, height="249.8920", mode="STATIC"):
+    path.write_text(
+        f"MKR test\nMOD {mode}\n"
+        "POS CRD  SYST        EPOCH          A_PRIORI         ESTIMATED       DIFF SIGMA(95%) CORRELATIONS\n"
+        "POS   X IGS20 26:082:55680       559907.0000       559907.0664     0.0664     0.0196  1.0000\n"
+        "POS   Y IGS20 26:082:55680     -4839135.0000     -4839135.3761    -0.3761     0.0237 -0.0740  1.0000\n"
+        "POS   Z IGS20 26:082:55680      4103608.0000      4103608.9281     0.9281     0.0092  0.3486 -0.5505  1.0000\n"
+        "POS LAT IGS20 26:082:55680    40 18  0.00000    40 18  0.00000    -4.8961     0.0072  1.0000\n"
+        "POS LON IGS20 26:082:55680   -83 24  0.00000   -83 24  0.00000     0.9753     0.0195  0.2052  1.0000\n"
+        f"POS HGT IGS20 26:082:55680          250.0000          {height}    -0.1080     0.0245  0.1743 -0.0319  1.0000\n"
+    )
+    return path
+
+
+def test_stations(example, answers, dialog_script, tmp_path):
+    def edit(d):
+        d.fill("nd02")
+        box = control(d, "txtHeight")
+        box.selectAll()
+        box.insert("300")
+        box.editingFinished.emit()
+        assert d.station().height == 300
+        control(d, "txtLat").selectAll()
+        control(d, "txtLat").insert("95")
+        control(d, "txtLat").editingFinished.emit()
+        assert "Nothing was changed" in answers.last("error", "Coordinates not changed")
+        assert abs(d.station().lat - 40.3) < 1e-6
+        x = d.station().x
+        control(d, "txtX").selectAll()
+        control(d, "txtX").insert("60211935")
+        control(d, "txtX").editingFinished.emit()
+        answers.last("error", "Coordinates not changed")
+        assert d.station().x == x
+        answers.give("nd02")
+        press(d, "cmdNew")
+        answers.last("warning", "New Benchmark")
+        answers.give("NEW1")
+        press(d, "cmdNew")
+        assert d.name() == "new1"
+        answers.give(ppp_file(tmp_path / "bad.sum", height="260.0000"))
+        press(d, "cmdPPP")
+        assert "does not agree with its X, Y, Z" in answers.last("error", "Coordinates not changed")
+        answers.give(ppp_file(tmp_path / "moving.sum", mode="KINEMATIC"))
+        press(d, "cmdPPP")
+        assert "kinematic" in answers.last("error", "Coordinates not changed")
+        answers.give(ppp_file(tmp_path / "good.sum"), "Use them")
+        press(d, "cmdPPP")
+        assert abs(d.station().height - 249.892) < 1e-3 and abs(d.station().lat - 40.3) < 1e-7
+        d.fill("sy01")
+        press(d, "cmdDeleteBenckmark")
+        assert "in use in line nd01-nd02" in answers.last("info", "Benchmark in use")
+        press(d, "cmdSelect")
+
+    dialog_script.append(edit)
+    menu(example, "mnuAddEditRemoveBenchmark")
+    project = Project.open(example.project.folder)
+    heights = {s.name: s.height for s in project.stations}
+    assert heights["nd02"] == pytest.approx(300) and heights["new1"] == pytest.approx(249.892, abs=1e-3)
+    in_lines = [s.height for line in project.lines for s in line.stations if s.name == "nd02"]
+    assert in_lines and np.allclose(in_lines, 300)
+
+    dialog_script.append(lambda d: (d.fill("new1"), press(d, "cmdDeleteBenckmark"), press(d, "cmdSelect")))
+    menu(example, "mnuAddEditRemoveBenchmark")
+    assert "new1" not in {s.name for s in Project.open(example.project.folder).stations}
+
+
+def test_stations_search(example, dialog_script):
+    def look(d):
+        control(d, "txtSearch").textEdited.emit("sy1")
+        assert d.name() == "sy10"
+        d.reject()
+
+    dialog_script.append(look)
+    menu(example, "mnuAddEditRemoveBenchmark")
+
+
+def test_instruments(example, answers):
+    w = example.show_window(InstrumentsWindow)
+    answers.give("G 1")
+    press(w, "cmdNew")
+    answers.last("error", "Instrument not created")
+    answers.give("G101")
+    press(w, "cmdNew")
+    assert "already exists" in answers.last("error", "Instrument not created")
+    answers.give("G200")
+    press(w, "cmdNew")
+    box = control(w, "txtCalibration")
+    assert box.toPlainText() == ""
+    for text, reason in (("", "empty"), ("0 1 a", "a is not a number"), ("0 100", "at least 3"), ("0 100 99", "increase")):
+        box.setPlainText(text)
+        press(w, "cmdSave")
+        assert reason in answers.last("error", "Calibration not saved")
+    box.setPlainText("0, 100, 200")
+    press(w, "cmdSave")
+    assert list(Project.open(example.project.folder).instruments["g200"]) == [0, 100, 200]
+    answers.give("Remove")
+    press(w, "cmdRemove")
+    assert "g200" not in Project.open(example.project.folder).instruments
+    w.fill("g101")
+    press(w, "cmdRemove")
+    assert "nd01-nd02" in answers.last("error", "Gravimeter in use")
+
+
+def test_absolute(example, answers):
+    w = example.show_window(AbsoluteWindow)
+    w.ag_list.setCurrentRow(0)
+    for gravity, uncertainty, reason in (("9.8", "0.01", "Absolute gravity"), ("980000", "0", "Uncertainty")):
+        control(w, "txtAbsGrav").setText(gravity)
+        control(w, "txtUncert").setText(uncertainty)
+        press(w, "cmdSaveValue")
+        assert reason in answers.last("warning", "Values not changed")
+    w.show_values()
+    press(w, "cmdRemove")
+    assert sorted(w.values) == ["nd03", "nd05"]
+    w.station_list.setCurrentRow(1)
+    press(w, "cmdAdd")
+    press(w, "cmdSave")
+    assert "no absolute gravity value or uncertainty yet" in answers.last("warning", "Saved")
+    assert {s.name for s in Project.open(example.project.folder).ag_stations} == {"nd02", "nd03", "nd05"}
+    press(w, "cmdSelectMap")
+    station = find_station(example.project.stations, "nd04")
+    x, y = (float(v) for v in project(station.lat, station.lon))
+    click(w.map, x, y)
+    assert w.station_list.currentItem().text() == "nd04"
+
+
+def click(view, x, y):
+    """A click on the map at map coordinates, through the canvas."""
+    from matplotlib.backend_bases import MouseEvent
+
+    view.canvas.draw()
+    px, py = view.ax.transData.transform((x, y))
+    view.canvas.callbacks.process("button_press_event", MouseEvent("button_press_event", view.canvas, px, py, 1))
+
+
+def test_statistics(example, answers):
+    w = example.show_window(StatisticsWindow)
+    answers.give("nope")
+    press(w, w_find(w))
+    answers.last("warning", "Find benchmark")
+    answers.give("sy25")
+    press(w, w_find(w))
+    assert w.line_list.currentItem().text() == "nd03-sy25"
+    w.instrument_list.setCurrentRow(0)
+    w.station_list.setCurrentRow(1)
+    w.toggle_station()
+    row = w.line_list.currentRow()
+    assert not w.lines[row].status[0, 1] and example.project.lines[row].status[0, 1]
+    w.instrument_list.setCurrentRow(1)
+    w.toggle_instrument()
+    assert not w.lines[row].status[1].any()
+    w.plot(row, True)
+    w.plot_network()
+    w.zoom()
+    w.save()
+    status = Project.open(example.project.folder).lines[row].status
+    assert not status[0, 1] and not status[1].any() and status[2].all()
+
+
+def w_find(w):
+    from PySide6.QtWidgets import QPushButton
+
+    return next(b.objectName() for b in w.findChildren(QPushButton) if b.text().startswith("Find"))
+
+
+def test_adjust(example, answers, dialog_script, tmp_path, qtbot):
+    w = example.show_window(AdjustWindow)
+    for tag, title in (("cmdView", "No solution"), ("cmdOutput", "Nothing to save")):
+        press(w, tag)
+        answers.last("error", title)
+    press(w, "cmdAdjust")
+    all_lines = w.result.gravity.copy()
+    press(w, "cmdView")
+    table = w.solution_window.table
+    assert table.rowCount() == 31 and table.item(0, 0).text() == "nd01"
+    w.solution_window.sort.setCurrentIndex(1)
+    sigmas = [float(table.item(k, 5).text()) for k in range(31)]
+    assert sigmas == sorted(sigmas, reverse=True)
+    w.toggle_line(4)  # nd03-sy25, a branch: its stations are not tied
+    press(w, "cmdAdjust")
+    assert "left out" in w.warnings_box.text() or len(w.result.stations) < 31
+    w.toggle_line(4)
+    press(w, "cmdAdjust")
+    assert np.array_equal(w.result.gravity, all_lines)
+    qtbot.wait(50)  # the old residuals window is deleted now, and the new one must stay
+    assert w.residuals_window is not None and w.residuals_window.isVisible()
+    press(w, "cmdToggle")
+    press(w, "cmdAdjust")
+    answers.last("error", "Adjustment not run")
+    assert w.result is None
+    press(w, "cmdToggle")
+    for row in range(3):
+        w.toggle_ag(row)
+    press(w, "cmdAdjust")
+    answers.last("error", "Adjustment not run")
+    for row in range(3):
+        w.toggle_ag(row)
+    answers.give(tmp_path / "loocv.csv")
+    press(w, "cmdLoocv")
+    assert len((tmp_path / "loocv.csv").read_text().splitlines()) == 4 and (tmp_path / "loocv.png").stat().st_size > 1e4
+
+    press(w, "cmdAdjust")
+
+    def save(d):
+        press(d, "cmdSave")
+        assert answers.last("warning") == "Select a file before saving!"
+        answers.give(tmp_path / "solution.txt")
+        press(d, "cmdSelect")
+        control(d, "txtSigmaMax").setText("-1")
+        press(d, "cmdSave")
+        assert "positive number" in answers.last("error", "Output not saved")
+        control(d, "txtSigmaMax").setText("1")
+        answers.give("Cancel")
+        press(d, "cmdSave")  # the geoid grid is not on this computer
+        answers.last("question", "Geoid model needed")
+        press(d, "pushbutton3")
+        assert (tmp_path / "solution.txt.kml").read_text().count("<Placemark>") == 31
+        d.reject()
+
+    dialog_script.append(save)
+    press(w, "cmdOutput")
+
+
+def test_compare(example, answers, tmp_path):
+    w = example.show_window(CompareWindow)
+    press(w, "cmdCompare")
+    answers.last("error", "Compare solutions")
+    old = EXAMPLE / "expected_solution.txt"
+    new = tmp_path / "new.txt"
+    new.write_text(old.read_text().replace("980129.022", "980130.022"))
+    answers.give(old)
+    press(w, "cmdBrowseOld")
+    answers.give(new)
+    press(w, "cmdBrowseNew")
+    press(w, "cmdCompare")
+    differences = {c.station: c for c in w.comparison.common}
+    assert len(differences) == 31
+    press(w, "cmdFigures")
+    assert w.figures
+    answers.give(tmp_path / "table.csv")
+    press(w, "cmdSave")
+    rows = (tmp_path / "table.csv").read_text().splitlines()
+    assert len(rows) == 32 and any("nd02" in r and "-1.0" in r for r in rows)
+
+
+def test_menus(example, answers, tmp_path):
+    answers.give("g101")
+    menu(example, "mnuInstStatistics")
+    assert example.figures[-1].figure.axes[0].get_title().startswith("Standard deviation:")
+    answers.give("g101")
+    menu(example, "mnuInstDrifts")
+    assert example.figures[-1].figure.axes[0].get_title().endswith("mGal/h")
+    answers.give(tmp_path / "tablet.xls")
+    menu(example, "mnuExportDatabase")
+    book = xlrd.open_workbook(tmp_path / "tablet.xls")
+    assert book.sheet_names() == ["Sheet1", "g101", "g102", "g103"]
+    assert book.sheet_by_index(0).nrows == 32 and book.sheet_by_index(1).nrows == 71
+    menu(example, "mnuZeroHeight")
+    assert "Every station" in answers.last("info", "No stations with zero height")
+    example.project.stations[0].height = 0.0
+    answers.give(tmp_path / "zero.kmz")
+    menu(example, "mnuZeroHeight")
+    assert zipfile.ZipFile(tmp_path / "zero.kmz").read("doc.kml").count(b"<Placemark>") == 1
+    answers.give(tmp_path / "lines.kml")
+    menu(example, "mnuRejected")
+    assert "0 rejected and 8 good lines" in answers.last("info", "KML export")
+    answers.give(tmp_path / "no_such_folder" / "x.xls")
+    menu(example, "mnuExportDatabase")
+    answers.last("error", "File not written")
+
+
+def test_empty_project(main, answers, dialog_script, tmp_path):
+    menu(main, "mnuUpdateCoordinates")
+    assert "Open a project first" in answers.last("error", "Update coordinates")
+    dialog_script.append(lambda d: d.reject())
+    answers.give(tmp_path, "Yes")
+    menu(main, "mnuSetWorkingFolder")
+    answers.last("warning", "No project")
+    assert main.project is None and not list(tmp_path.iterdir())
+    dialog_script.append(lambda d: d.accept())
+    answers.give("Yes")
+    assert main.open_folder(tmp_path)
+    for tag, title in (("mnuAdjust", "No lines"), ("cmdLineStats", "No lines"), ("mnuExportDatabase", "No stations"),
+                       ("mnuInstDrifts", "No gravimeter calibrations"), ("mnuAbsoluteGravity", "No stations")):
+        menu(main, tag)
+        assert answers.said[-1][1] == title
+
+
+def test_damaged_project(main, answers, saved_example, tmp_path):
+    folder = tmp_path / "project"
+    shutil.copytree(saved_example, folder)
+    line = sorted((folder / "lines").iterdir())[0]
+    line.write_text(line.read_text()[:200])
+    assert not main.open_folder(folder)
+    assert line.name in answers.last("error", "Damaged project files")
+    assert main.project is None
+
+
+def test_project_change_closes_windows(example, saved_example):
+    example.show_window(AdjustWindow)
+    first = example.project
+    assert example.open_folder(first.folder)
+    assert not example.windows and example.project is not first
