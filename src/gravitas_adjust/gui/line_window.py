@@ -40,6 +40,7 @@ from ..core.line import GravityLine
 from ..core.observation import Direction, Observation, epoch_of
 from ..core.station import find_station
 from ..io.line_file import Workbook, read_line_file, tablet_line_table
+from ..io.project import line_to_dict
 from . import theme
 from .common import MARK, busy, button, dialogs, fill_list, number
 from .plots import PlotWindow, plot_comparison, plot_deltas, plot_line_time, plot_raw
@@ -88,6 +89,10 @@ def ask_date(parent, time):
 def ask_station(parent, project, near):
     dialog = StationsDialog(project, near, parent)
     return dialog.chosen if dialog.exec() else None
+
+
+def line_draft(name, line) -> dict:
+    return {"format": "gravitas-draft", "kind": "line", "file_name": name, "line": line_to_dict(line)}
 
 
 class LineWindow(QWidget):
@@ -339,7 +344,7 @@ class LineWindow(QWidget):
                     f"Changes to line {self.line.line_name} that you did not save are kept in memory until you close "
                     "this window. To keep them in the project, open the line again and press Save.",
                 )
-        elif self.line.line_name:
+        elif self.changed and self.line.observations:
             answer = dialogs.question(
                 self, "Save changes?",
                 "Do you want to save the current new line? If you answer No, all changes to the current new line will "
@@ -369,6 +374,41 @@ class LineWindow(QWidget):
         if k is not None:
             line = self.in_memory.get(names[k]) or self.project.lines[k].deep_copy()
             self.set_line(line, True)
+
+    def unsaved_lines(self) -> dict[str, GravityLine]:
+        """Lines with changes that were not saved, by file name ('' for a new line)."""
+        lines = dict(self.in_memory)
+        if self.changed and self.line.observations:
+            lines[self.line.file_name] = self.line
+        return lines
+
+    def unsaved(self) -> str:
+        names = [f"  - {line.line_name}{'' if name else ' (new line)'}" for name, line in self.unsaved_lines().items()]
+        return "These lines have changes that were not saved:\n" + "\n".join(names) if names else ""
+
+    def save_all(self) -> bool:
+        if self.changed and self.line.observations and not self._write():
+            return False
+        for name, line in list(self.in_memory.items()):
+            try:
+                with busy():
+                    self.project.save_line(line)
+            except GravitasError as problem:
+                dialogs.error(self, "Line not saved", problem.message)
+                return False
+            del self.in_memory[name]
+        return True
+
+    def drafts(self) -> dict[str, dict]:
+        return {f"line_{name or 'new'}": line_draft(name, line) for name, line in self.unsaved_lines().items()}
+
+    def recover(self, lines):
+        """Lines of a session that did not end well: the new one stays in the window, the others wait in Open line."""
+        new = lines.pop("", None)
+        self.in_memory = lines
+        last = new or list(lines.values())[-1]
+        self.set_line(last, new is None)
+        self.changed = True
 
     def _write(self) -> bool:
         if not self.line.observations:

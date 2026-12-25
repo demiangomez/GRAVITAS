@@ -6,6 +6,8 @@ import zipfile
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from .whole_file import whole_file
+
 DONUT = "http://maps.google.com/mapfiles/kml/shapes/donut.png"
 SQUARE = "http://maps.google.com/mapfiles/kml/shapes/square.png"
 RED, YELLOW, GREEN, BLUE = "FF0000FF", "FF00FFFF", "FF00FF00", "FFFF0000"  # alpha, blue, green, red
@@ -27,7 +29,8 @@ def export_tablet_database(path, stations, instruments) -> None:
         sheet = book.add_sheet(name)
         for row, value in enumerate(instruments[name]):
             sheet.write(row, 0, float(value))
-    book.save(str(path))
+    with whole_file(path) as new:
+        book.save(str(new))
 
 
 def _point(name, station, icon, colour=None) -> str:
@@ -58,11 +61,12 @@ def _save(path, name, content) -> None:
         '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>\n'
         f"<name>{escape(name)}</name>\n{content}</Document></kml>\n"
     )
-    if Path(path).suffix.lower() == ".kmz":
-        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as package:
-            package.writestr("doc.kml", text)
-    else:
-        Path(path).write_text(text, encoding="utf-8")
+    with whole_file(path) as new:
+        if Path(path).suffix.lower() == ".kmz":
+            with zipfile.ZipFile(new, "w", zipfile.ZIP_DEFLATED) as package:
+                package.writestr("doc.kml", text)
+        else:
+            new.write_text(text, encoding="utf-8")
 
 
 def write_zero_height(path, stations) -> None:

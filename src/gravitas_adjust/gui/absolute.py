@@ -73,7 +73,7 @@ class AbsoluteWindow(QWidget):
 
         bottom = QHBoxLayout()
         bottom.addWidget(button("Save", "cmdSave", self.save, primary=True))
-        bottom.addWidget(button("Cancel", "cmdCancel", lambda: self.window().close()))
+        bottom.addWidget(button("Cancel", "cmdCancel", self.cancel))
         left = QWidget()
         column = QVBoxLayout(left)
         column.addWidget(theme.section("Absolute Gravity Benchmarks"))
@@ -211,9 +211,30 @@ class AbsoluteWindow(QWidget):
         texts = self.gravity.text().strip(), self.uncertainty.text().strip()
         return texts != tuple(shown(v) for v in self.values[name])
 
-    def save(self):
+    def unsaved(self) -> str:
+        saved = {s.name: [s.absolute_g, s.uncertainty] for s in self.project.ag_stations}
+        return "The absolute gravity stations have changes that were not saved." * (self.pending() or self.values != saved)
+
+    def save_all(self) -> bool:
+        return self.save()
+
+    def drafts(self) -> dict[str, dict]:
+        if not self.unsaved():
+            return {}
+        return {"absolute_gravity": {"format": "gravitas-draft", "kind": "ag_values", "values": self.values}}
+
+    def recover(self, values):
+        self.values = values
+        self.fill()
+        self.redraw("")
+
+    def cancel(self):
+        self.window().discard = True
+        self.window().close()
+
+    def save(self) -> bool:
         if self.pending() and not self.save_value():
-            return  # typed values that were never accepted are not lost without a word
+            return False  # typed values that were never accepted are not lost without a word
         previous = [(s, s.absolute_g, s.uncertainty) for s in self.project.stations + self.project.ag_stations]
         previous_list = self.project.ag_stations
         order = [s.name for s in previous_list if s.name in self.values]
@@ -234,7 +255,7 @@ class AbsoluteWindow(QWidget):
             for station, gravity, uncertainty in previous:
                 station.absolute_g, station.uncertainty = gravity, uncertainty
             dialogs.error(self, "Not saved", problem.message)
-            return
+            return False
         n = len(stations)
         text = f"The absolute gravity stations were saved to this project ({n} station{'s' if n != 1 else ''})."
         missing = [s.name for s in stations if not shown(s.absolute_g) or not shown(s.uncertainty)]
@@ -247,3 +268,4 @@ class AbsoluteWindow(QWidget):
             )
         else:
             dialogs.info(self, "Saved", text)
+        return True

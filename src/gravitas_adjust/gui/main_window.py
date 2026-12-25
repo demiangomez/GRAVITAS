@@ -5,10 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QEvent, QSize, Qt
+from PySide6.QtCore import QEvent, QLockFile, QSize, QSysInfo, Qt, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
-    QApplication,
     QDialog,
     QDialogButtonBox,
     QFrame,
@@ -17,7 +16,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
-    QProgressDialog,
     QSizePolicy,
     QToolButton,
     QVBoxLayout,
@@ -28,17 +26,22 @@ from .. import __version__
 from ..core.coordinates import update_coordinates
 from ..core.errors import GravitasError
 from ..io.exports import export_tablet_database, write_rejected_and_good, write_zero_height
-from ..io.project import Project
-from . import theme
+from ..io.project import Project, line_from_dict
+from ..io.recovery import Recovery
+from . import background, theme
 from .absolute import AbsoluteWindow
 from .adjust import AdjustWindow, std
-from .common import busy, button, dialogs
+from .common import busy, button, dialogs, save_first
 from .compare import CompareWindow
 from .instruments import InstrumentsWindow
 from .line_window import LineWindow
 from .plots import PlotWindow, histogram
 from .stations import StationsDialog
 from .statistics import StatisticsWindow, network_of
+
+
+LOCK = "in_use.lock"  # in the folder of an open project
+DRAFTS_EVERY = 10  # seconds between two copies of the work that was not saved
 
 
 class ToolWindow(QMainWindow):
@@ -49,12 +52,26 @@ class ToolWindow(QMainWindow):
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setWindowTitle(f"GRAVITAS - {content.title}")
         self.content, self._on_close = content, on_close
+        self.discard = False  # close without asking about the changes
         size = content.size()
         self.setCentralWidget(content)
         self.statusBar()
         self.resize(size)
 
+    def can_close(self) -> bool:
+        """Nothing is lost by closing: there are no changes, they were saved now, or the user does not want them."""
+        what = "" if self.discard or not hasattr(self.content, "unsaved") else self.content.unsaved()
+        if not what:
+            return True
+        self.raise_()
+        self.activateWindow()
+        return save_first(self, what, self.content.save_all)
+
     def closeEvent(self, event):
+        if not self.can_close():
+            event.ignore()
+            return
+        self.discard = True
         if hasattr(self.content, "closing"):
             self.content.closing()
         self._on_close(self)
@@ -92,6 +109,10 @@ class MainWindow(QMainWindow):
         self.project: Project | None = None
         self.windows: list[ToolWindow] = []
         self.figures: list[PlotWindow] = []
+        self.lock: QLockFile | None = None
+        self.recovery: Recovery | None = None
+        self.drafts_timer = QTimer(self, interval=1000 * DRAFTS_EVERY)
+        self.drafts_timer.timeout.connect(self.keep_drafts)
         self._make_menus()
         body = QWidget()
         page = QVBoxLayout(body)
@@ -296,14 +317,42 @@ class MainWindow(QMainWindow):
         if window in self.windows:
             self.windows.remove(window)
         self.show_numbers()
+        self.keep_drafts()
+
+    def keep_drafts(self):
+        """Copy of the unsaved work of every window, for the case that the program stops suddenly."""
+        if self.recovery is not None:
+            drafts = {}
+            for window in self.windows:
+                if hasattr(window.content, "drafts") and not window.discard:
+                    drafts |= window.content.drafts()
+            self.recovery.keep(drafts)
+
+    def windows_can_close(self) -> bool:
+        return all(window.can_close() for window in list(self.windows))
 
     def close_project_windows(self):
-        for window in list(self.windows) + self.figures:
+        """Close them without questions: windows_can_close comes first."""
+        for window in list(self.windows):
+            window.discard = True
+            window.close()
+        for window in self.figures:
             window.close()
         self.figures = []
 
+    def leave_project(self):
+        self.drafts_timer.stop()
+        self.recovery = None
+        if self.lock is not None:
+            self.lock.unlock()
+            self.lock = None
+
     def closeEvent(self, event):
+        if not self.windows_can_close():
+            event.ignore()
+            return
         self.close_project_windows()
+        self.leave_project()
         super().closeEvent(event)
 
     # ---------------------------------------------------------------- project
@@ -314,16 +363,27 @@ class MainWindow(QMainWindow):
 
     def open_folder(self, folder) -> bool:
         """Open the project of a folder; offers to import a MATLAB project or to create a new one."""
+        if not self.windows_can_close():
+            return False
+        folder = Path(folder)
+        same = self.project is not None and self.lock is not None and folder.resolve() == self.project.folder.resolve()
+        lock = self.lock if same else None
         project = None
         try:
+            if Project.lost_database(folder) and not self.recover_files(folder, [folder / "project.json"]):
+                return False
             if Project.is_project(folder):
-                with busy():
-                    project = Project.open(folder)
+                if not same:
+                    free, lock = self.take(folder)
+                    if not free:
+                        return False
+                project = self.read_project(folder)
             elif Project.is_matlab_project(folder):
                 project = self.import_matlab(Path(folder))
             else:
                 project = self.create_project(folder)
         except GravitasError as problem:
+            project = None
             if problem.code == "damaged":
                 listed = "\n".join(f"  - {text}" for text in problem.message.splitlines())
                 dialogs.error(
@@ -335,9 +395,15 @@ class MainWindow(QMainWindow):
             else:
                 dialogs.error(self, "Project not opened", problem.message)
         if project is None:
+            if lock is not None and not same:
+                lock.unlock()
             return False
+        if lock is None:  # a project that was made now
+            lock = self.take(project.folder)[1]
         self.close_project_windows()
-        self.project = project
+        if not same:
+            self.leave_project()
+        self.lock, self.project = lock, project
         self.show_folder(str(project.folder), project.description)
         for menu in self.project_menus:
             menu.setEnabled(True)
@@ -345,7 +411,110 @@ class MainWindow(QMainWindow):
             task.setEnabled(True)
             task.setToolTip("")
         self.show_numbers()
+        self.recover_work()
+        self.recovery = self.recovery or Recovery(project.folder)
+        self.drafts_timer.start()
         return True
+
+    def take(self, folder) -> tuple[bool, QLockFile | None]:
+        """Mark the project as open, so that two programs never write on it. (it can be opened, its mark)."""
+        lock = QLockFile(str(Path(folder) / LOCK))
+        lock.setStaleLockTime(0)  # a long session is not an abandoned one; one of a program that ended is
+        if lock.tryLock(0):
+            return True, lock
+        if lock.error() != QLockFile.LockError.LockFailedError:
+            dialogs.warning(
+                self, "Read-only project",
+                f"GRAVITAS cannot write in {folder}. You can look at the project and adjust it, but nothing can be saved "
+                "in it. To change it, copy the folder to another place and open the copy.",
+            )
+            return True, None
+        _, computer, _ = lock.getLockInfo()
+        if not computer or computer == QSysInfo.machineHostName():
+            dialogs.error(
+                self, "Project already open",
+                f"The project {folder} is already open in another window of GRAVITAS on this computer. Use that window, or "
+                "close it first.",
+            )
+            return False, None
+        answer = dialogs.question(
+            self, "Project open on another computer",
+            f"The project {folder} is open in GRAVITAS on the computer {computer}, or GRAVITAS did not close well there. "
+            "If both save, the changes of one of them are lost.\n\nOpen it only if nobody is working on it now.",
+            ["Open anyway", "Cancel"], "Cancel",
+        )
+        if answer != "Open anyway":
+            return False, None
+        (Path(folder) / LOCK).unlink(missing_ok=True)
+        return True, lock if lock.tryLock(0) else None
+
+    def read_project(self, folder):
+        """The project of a folder; when files are damaged and their previous version is good, it offers that one."""
+        def read():
+            return background.run(
+                self, "Working folder", "Opening the project...", lambda progress: Project.open(folder, progress)
+            )
+
+        try:
+            return read()
+        except GravitasError as problem:
+            files = getattr(problem, "files", [])
+            if not Project.can_recover(folder, files):
+                raise
+            if not self.recover_files(folder, files):
+                return None
+        return read()
+
+    def recover_files(self, folder, files) -> bool:
+        listed = "\n".join(f"  - {path.relative_to(folder).as_posix()}" for path in files)
+        answer = dialogs.question(
+            self, "Damaged project files",
+            f"GRAVITAS cannot read these files of the project:\n{listed}\n\nThe previous version of each one, from before "
+            "the last time it was saved, is in the folder backup. GRAVITAS can put it back; the last change of these files "
+            "is lost, and the damaged files are kept in backup/damaged.",
+            ["Use the previous version", "Cancel"], "Cancel",
+        )
+        if answer == "Cancel":
+            return False
+        Project.recover(folder, files)
+        return True
+
+    def recover_work(self):
+        """Offer the work that a session that did not end well left without saving."""
+        recovery = Recovery(self.project.folder)
+        drafts = recovery.found()
+        if not drafts:
+            return
+        lines, values = {}, None
+        for draft in drafts:  # the newest version of each line stays
+            try:
+                if draft["kind"] == "line":
+                    lines[draft["file_name"]] = line_from_dict(draft["line"], draft["file_name"])
+                elif draft["kind"] == "ag_values":
+                    values = {name: list(pair) for name, pair in draft["values"].items()}
+            except (KeyError, TypeError, ValueError, IndexError, AttributeError):
+                continue
+        listed = [f"  - line {line.line_name}{'' if name else ' (new)'}" for name, line in lines.items()]
+        listed += ["  - values of the absolute gravity stations"] * (values is not None)
+        if not listed:
+            recovery.clear()
+            return
+        answer = dialogs.question(
+            self, "Work that was not saved",
+            f"GRAVITAS did not close well the last time. This work was not saved ({drafts[-1]['saved']:%Y-%m-%d %H:%M}):\n"
+            + "\n".join(listed) + "\n\nRecover it? It opens in its window, and the project does not change until you press "
+            "Save there.",
+            ["Recover", "Discard"], "Recover",
+        )
+        if answer == "Discard":
+            recovery.clear()
+            return
+        if lines:
+            self.show_window(LineWindow).recover(lines)
+        if values is not None:
+            self.show_window(AbsoluteWindow).recover(values)
+        self.recovery = recovery
+        self.keep_drafts()
 
     def create_project(self, folder):
         answer = dialogs.question(
@@ -382,22 +551,15 @@ class MainWindow(QMainWindow):
         )
         if answer != "Import":
             return None
-        progress = QProgressDialog("Importing the project...", "", 0, 100, self)
-        progress.setCancelButton(None)
-        progress.setWindowModality(Qt.WindowModality.WindowModal)
-
-        def step(k, total):
-            progress.setMaximum(total)
-            progress.setValue(k)
-            QApplication.processEvents()
-
         try:
-            return Project.import_matlab(source, target, step)
+            return background.run(
+                self, "Project of the MATLAB version", "Importing the project...",
+                lambda progress: Project.import_matlab(source, target, progress), can_cancel=True,
+            )
+        except background.Cancelled:
+            return None  # nothing of the new folder is left
         except OSError as problem:
             raise GravitasError("write", f"The project cannot be written in {target}: {problem.strerror}.") from problem
-        finally:
-            progress.close()
-            progress.deleteLater()
 
     # ----------------------------------------------------------------- checks
     def has_instruments(self) -> bool:
@@ -577,8 +739,10 @@ class MainWindow(QMainWindow):
         if dialogs.question(self, "Update coordinates", text, [accept, "Cancel"], "Cancel") != accept:
             return
         try:
-            with busy():
-                rows, summary = update_coordinates(self.project, path, apply=True)
+            rows, summary = background.run(
+                self, "Update coordinates", "Updating the stations and their lines...",
+                lambda progress: update_coordinates(self.project, path, apply=True),
+            )
         except GravitasError as problem:
             dialogs.error(self, "Coordinates not updated", problem.message)
             return

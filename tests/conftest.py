@@ -121,10 +121,9 @@ def main(qtbot, answers):
     from gravitas_adjust.gui.main_window import MainWindow
 
     window = MainWindow()
-    qtbot.addWidget(window)
+    qtbot.addWidget(window, before_close_func=lambda w: w.close_project_windows())  # without questions
     window.show()
     yield window
-    window.close_project_windows()
 
 
 def press(window, tag):

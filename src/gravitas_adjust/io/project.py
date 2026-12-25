@@ -3,9 +3,11 @@
     project.json              description, stations and AG stations
     instruments/<name>.json   calibration table of each gravimeter
     lines/<file name>.json    one gravity line per file
+    backup/                   the previous version of each file
+    recovery/                 work that was not saved, only while there is some (io/recovery.py)
 
-The files are plain text (JSON); numbers are written with all their digits, so saving and opening changes nothing. Each
-file is first written with another name and then renamed, so a power cut or a full disk never leaves half a file.
+The files are plain text (JSON); numbers are written with all their digits, so saving and opening changes nothing. How
+they are written, so that no accident loses them, is in io/safe_files.py.
 Projects of the MATLAB version (.mat) are imported into a new folder and are never changed.
 """
 
@@ -13,7 +15,7 @@ from __future__ import annotations
 
 import json
 import math
-import os
+import shutil
 from datetime import datetime
 from pathlib import Path
 
@@ -23,48 +25,13 @@ from ..core.errors import GravitasError
 from ..core.line import GravityLine
 from ..core.observation import Direction, Observation
 from ..core.station import Station, find_station
+from .safe_files import backup_path, finish_pending, restore, write_files
 
 VERSION = 1
 STATION_FIELDS = ("name", "lat", "lon", "height", "offset", "x", "y", "z", "absolute_g", "uncertainty")
 
 
-# ------------------------------------------------------------------- JSON text
-def _plain(value):
-    if isinstance(value, np.ndarray):
-        return [_plain(v) for v in value.tolist()]
-    if isinstance(value, (list, tuple)):
-        return [_plain(v) for v in value]
-    if isinstance(value, dict):
-        return {k: _plain(v) for k, v in value.items()}
-    if isinstance(value, float) and not math.isfinite(value):
-        return None
-    if isinstance(value, np.generic):
-        return _plain(value.item())
-    return value
-
-
-def _write(path: Path, content: dict) -> None:
-    """JSON with one element of each list per line, easy to read and to compare."""
-    parts = []
-    for key, value in content.items():
-        value = _plain(value)
-        if isinstance(value, list) and value and isinstance(value[0], (dict, list)):
-            rows = ",\n".join("    " + json.dumps(v, ensure_ascii=False, allow_nan=False) for v in value)
-            text = f"[\n{rows}\n  ]"
-        else:
-            text = json.dumps(value, ensure_ascii=False, allow_nan=False)
-        parts.append(f"  {json.dumps(key)}: {text}")
-    temporary = path.with_name(path.name + ".tmp")
-    try:
-        with open(temporary, "w", encoding="utf-8", newline="\n") as stream:
-            stream.write("{\n" + ",\n".join(parts) + "\n}\n")
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, path)
-    except OSError as problem:
-        raise GravitasError("write", f"The file {path} cannot be written: {problem.strerror}.") from problem
-
-
+# ----------------------------------------------------------------------- reading
 def _read(path: Path, kind: str) -> dict:
     try:
         content = json.loads(path.read_text(encoding="utf-8"))
@@ -216,39 +183,67 @@ class Project:
         return project
 
     @classmethod
-    def open(cls, folder) -> "Project":
+    def open(cls, folder, progress=None) -> "Project":
         """Open a project; when files cannot be read the error lists all of them and nothing is opened."""
         project = cls(folder)
         if not cls.is_project(folder):
             raise GravitasError("noProject", f"There is no GRAVITAS project in {folder} (file project.json not found).")
-        problems = []
-
-        def attempt(action, path):
+        finish_pending(project.folder)
+        problems, damaged = [], []
+        files = project._files("instruments") + project._files("lines")
+        for k, path in enumerate([project.folder / "project.json", *files]):
             try:
-                action()
+                project._load(path)
             except GravitasError as problem:
                 problems.append(problem.message)
-            except (KeyError, TypeError, ValueError, IndexError) as problem:
-                problems.append(f"{path.name}: the file is damaged (missing or wrong value: {problem})")
-
-        def database():
-            content = _read(project.folder / "project.json", "gravitas-project")
-            project.description = content["description"]
-            project.stations = [_station(r) for r in content["stations"]]
-            project.ag_stations = [_station(r) for r in content["ag_stations"]]
-
-        def instrument(path):
-            content = _read(path, "gravitas-gravimeter")
-            project.instruments[content["name"]] = np.array([_number(v) for v in content["calibration"]])
-
-        attempt(database, project.folder / "project.json")
-        for path in project._files("instruments"):
-            attempt(lambda path=path: instrument(path), path)
-        for path in project._files("lines"):
-            attempt(lambda path=path: project.lines.append(line_from_dict(_read(path, "gravitas-line"), path.stem)), path)
+                damaged.append(path)
+            if progress:
+                progress(k, len(files))
         if problems:
-            raise GravitasError("damaged", "\n".join(problems))
+            error = GravitasError("damaged", "\n".join(problems))
+            error.files = damaged
+            raise error
         return project
+
+    def _load(self, path, source=None) -> None:
+        """Read one file of the project into memory. source: read this copy of the file instead."""
+        source = source or path
+        try:
+            if path.name == "project.json" and path.parent == self.folder:
+                content = _read(source, "gravitas-project")
+                stations = [_station(r) for r in content["stations"]]
+                ag_stations = [_station(r) for r in content["ag_stations"]]
+                self.description, self.stations, self.ag_stations = content["description"], stations, ag_stations
+            elif path.parent.name == "instruments":
+                content = _read(source, "gravitas-gravimeter")
+                self.instruments[content["name"]] = np.array([_number(v) for v in content["calibration"]])
+            else:
+                self.lines.append(line_from_dict(_read(source, "gravitas-line"), path.stem))
+        except (KeyError, TypeError, ValueError, IndexError, AttributeError) as problem:
+            raise GravitasError(
+                "damaged", f"{path.name}: the file is damaged (missing or wrong value: {problem})"
+            ) from problem
+
+    @classmethod
+    def can_recover(cls, folder, files) -> bool:
+        """Every one of these damaged files has a previous version that can be read."""
+        try:
+            for path in files:
+                cls(folder)._load(path, backup_path(Path(folder), path))
+        except GravitasError:
+            return False
+        return bool(files)
+
+    @staticmethod
+    def recover(folder, files) -> None:
+        for path in files:
+            restore(Path(folder), path)
+
+    @classmethod
+    def lost_database(cls, folder) -> bool:
+        """The folder has the lines of a project, but its project.json is missing and the previous version is there."""
+        path = Path(folder) / "project.json"
+        return not path.exists() and cls.can_recover(folder, [path])
 
     @classmethod
     def import_matlab(cls, source, folder, progress=None) -> "Project":
@@ -265,6 +260,7 @@ class Project:
             problems.append(problem.message)
         instrument_files = cls._matlab_files(source / "instruments")
         line_files = cls._matlab_files(source / "lines")
+        total = len(instrument_files) + len(line_files)
         for k, path in enumerate(instrument_files + line_files, start=1):
             try:
                 if path.parent.name == "instruments":
@@ -275,17 +271,33 @@ class Project:
             except GravitasError as problem:
                 problems.append(problem.message)
             if progress:
-                progress(k, len(instrument_files) + len(line_files))
+                progress(k, total + len(line_files))
         if problems:
             raise GravitasError("damaged", "\n".join(problems))
-        project = cls.create(folder, description)
-        project.stations, project.ag_stations = stations, ag_stations
-        project.instruments, project.lines = instruments, lines
-        project.save_database()
-        for name in instruments:
-            project.save_instrument(name)
-        for line in lines:
-            project._write_line(line)
+        folder = Path(folder)
+        if folder.exists():
+            raise GravitasError("exists", f"The folder {folder} already exists.")
+        # it gets its name when it is complete: a stopped import never looks like a project
+        unfinished = folder.with_name(folder.name + "_unfinished")
+        if unfinished.exists():
+            shutil.rmtree(unfinished)
+        try:
+            project = cls.create(unfinished, description)
+            project.stations, project.ag_stations = stations, ag_stations
+            project.instruments, project.lines = instruments, lines
+            project.save_database()
+            for name in instruments:
+                project.save_instrument(name)
+            for k, line in enumerate(lines, start=1):
+                project._write_line(line)
+                if progress:
+                    progress(total + k, total + len(lines))
+            shutil.rmtree(unfinished / "backup", ignore_errors=True)
+            unfinished.rename(folder)
+        except BaseException:
+            shutil.rmtree(unfinished, ignore_errors=True)
+            raise
+        project.folder = folder
         return project
 
     @staticmethod
@@ -296,28 +308,26 @@ class Project:
         return sorted(p for p in (self.folder / kind).glob("*.json") if not p.name.startswith("."))
 
     # ------------------------------------------------------------------ saving
+    def _database(self) -> dict:
+        return {
+            "format": "gravitas-project",
+            "version": VERSION,
+            "description": self.description,
+            "stations": [_station_record(s) for s in self.stations],
+            "ag_stations": [_station_record(s) for s in self.ag_stations],
+        }
+
     def save_database(self) -> None:
-        _write(
-            self.folder / "project.json",
-            {
-                "format": "gravitas-project",
-                "version": VERSION,
-                "description": self.description,
-                "stations": [_station_record(s) for s in self.stations],
-                "ag_stations": [_station_record(s) for s in self.ag_stations],
-            },
-        )
+        write_files(self.folder, {self.folder / "project.json": self._database()})
 
     def save_instrument(self, name: str) -> None:
-        _write(
-            self.folder / "instruments" / f"{name}.json",
-            {
-                "format": "gravitas-gravimeter",
-                "version": VERSION,
-                "name": name,
-                "calibration": self.instruments[name],
-            },
-        )
+        content = {
+            "format": "gravitas-gravimeter",
+            "version": VERSION,
+            "name": name,
+            "calibration": self.instruments[name],
+        }
+        write_files(self.folder, {self.folder / "instruments" / f"{name}.json": content})
 
     def lines_using(self, instrument: str) -> list[str]:
         return [line.file_name for line in self.lines if instrument in line.instruments]
@@ -326,7 +336,12 @@ class Project:
         used = self.lines_using(name)
         if used:
             raise GravitasError("inUse", f"Gravimeter {name} is used by {len(used)} saved line(s): {', '.join(used)}.")
-        (self.folder / "instruments" / f"{name}.json").unlink(missing_ok=True)
+        try:
+            (self.folder / "instruments" / f"{name}.json").unlink(missing_ok=True)
+        except OSError as problem:
+            raise GravitasError(
+                "write", f"The calibration file of {name} cannot be deleted: {problem.strerror or problem}."
+            ) from problem
         self.instruments.pop(name, None)
 
     def line_path(self, line: GravityLine) -> Path:
@@ -335,8 +350,13 @@ class Project:
     def save_line(self, line: GravityLine) -> Path:
         """Save a line; it keeps its file name, also when its stations or times changed."""
         line.compute_deltas()
+        previous = line.file_name
         line.file_name = line.file_name or line.suggested_file_name()
-        path = self._write_line(line)
+        try:
+            path = self._write_line(line)
+        except GravitasError:
+            line.file_name = previous
+            raise
         for k, other in enumerate(self.lines):
             if other.file_name == line.file_name:
                 self.lines[k] = line
@@ -348,14 +368,14 @@ class Project:
 
     def _write_line(self, line: GravityLine) -> Path:
         path = self.folder / "lines" / f"{line.file_name}.json"
-        _write(path, line_to_dict(line))
+        write_files(self.folder, {path: line_to_dict(line)})
         return path
 
     def update_stations(self, stations) -> list[str]:
         """Add new stations and update the coordinates of the others, in the database and in the saved lines.
 
-        Every line is updated in memory first; the files are written only when all the updates worked. Returns the
-        names of the lines that changed.
+        Every line is updated in memory first; the files are written only when all the updates worked, and all of them
+        change or none does. Returns the names of the lines that changed.
         """
         lines = list(self.lines)
         changed = set()
@@ -377,6 +397,7 @@ class Project:
                         f"Benchmark {station.name} could not be updated in line {line.line_name} ({problem}). Nothing "
                         "was saved.",
                     ) from problem
+        number, previous = len(self.stations), [(s, s.copy()) for s in self.stations + self.ag_stations]
         for station in stations:
             known = find_station(self.stations, station.name)
             if known is None:
@@ -386,8 +407,13 @@ class Project:
             ag = find_station(self.ag_stations, station.name)
             if ag is not None and ag is not known:
                 ag.update_coordinates(station)
+        contents = {self.folder / "lines" / f"{lines[k].file_name}.json": line_to_dict(lines[k]) for k in sorted(changed)}
+        try:
+            write_files(self.folder, contents | {self.folder / "project.json": self._database()})
+        except GravitasError:
+            del self.stations[number:]
+            for station, before in previous:
+                vars(station).update(vars(before))
+            raise
         self.lines = lines
-        for k in sorted(changed):
-            self._write_line(lines[k])
-        self.save_database()
         return [lines[k].line_name for k in sorted(changed)]

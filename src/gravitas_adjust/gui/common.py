@@ -50,14 +50,12 @@ class Dialogs:
         self._box(QMessageBox.Icon.Critical, parent, title, text).exec()
 
     def question(self, parent, title, text, buttons, default) -> str:
-        """Text of the button that was pressed; closing the window is the default answer."""
+        """Text of the button that was pressed; closing the window is the default answer. The first is the main one."""
         box = self._box(QMessageBox.Icon.Question, parent, title, text)
-        made = {}
-        for label in buttons:
-            role = QMessageBox.ButtonRole.RejectRole if label == default else QMessageBox.ButtonRole.AcceptRole
-            made[label] = box.addButton(label, role)
-            if label != default:
-                theme.make_primary(made[label])
+        roles = dict.fromkeys(("Cancel", "No"), QMessageBox.ButtonRole.RejectRole)
+        roles |= dict.fromkeys(("Don't save", "Discard"), QMessageBox.ButtonRole.DestructiveRole)
+        made = {label: box.addButton(label, roles.get(label, QMessageBox.ButtonRole.AcceptRole)) for label in buttons}
+        theme.make_primary(made[buttons[0]])
         box.setDefaultButton(made[default])
         box.setEscapeButton(made[default])
         box.exec()
@@ -96,6 +94,15 @@ class Dialogs:
 
 
 dialogs = Dialogs()
+
+
+def save_first(parent, what, save) -> bool:
+    """Ask what to do with changes that were not saved. False: stay in the window."""
+    answer = dialogs.question(
+        parent, "Changes not saved", f"{what}\n\nDo you want to save them before closing?",
+        ["Save", "Don't save", "Cancel"], "Cancel",
+    )
+    return answer == "Don't save" or (answer == "Save" and save())
 
 
 def fixed_font() -> QFont:

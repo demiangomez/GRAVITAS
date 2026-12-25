@@ -35,7 +35,6 @@ def test_route(main, answers, dialog_script, tmp_path, qtbot):
         press(lines, "cmdLoad")
         press(lines, "cmdSave")
         answers.last("info", "Line saved")
-        answers.give("No")
         press(lines, "cmdNew")
 
     def load_all(dialog):
@@ -49,7 +48,6 @@ def test_route(main, answers, dialog_script, tmp_path, qtbot):
         press(lines, "cmdLoadFromTablet")
         press(lines, "cmdSave")
         answers.last("info", "Line saved")
-        answers.give("No")
         press(lines, "cmdNew")
     lines.window().close()
     assert len(main.project.lines) == 16 and len(main.project.stations) == 60

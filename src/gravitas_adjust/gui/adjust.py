@@ -10,7 +10,6 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QApplication,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -22,7 +21,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QMessageBox,
-    QProgressDialog,
     QRadioButton,
     QSplitter,
     QTableWidget,
@@ -36,8 +34,9 @@ from ..core.errors import GravitasError
 from ..core.geoid import Geoid, anomalies, undulations
 from ..core.loocv import loocv
 from ..io.solution import SolutionRow, filter_rows, write_kml, write_solution
-from . import theme
-from .common import OFF, busy, button, dialogs, fill_list, fixed_font, number
+from ..io.whole_file import whole_file
+from . import background, theme
+from .common import OFF, button, dialogs, fill_list, fixed_font, number
 from .geoid_file import find_geoid
 from .map_view import NORMAL, SELECTED, SWITCHED_OFF, WRONG, MapView
 from .plots import PlotWindow, loocv_figure, residuals_figure
@@ -245,14 +244,16 @@ class AdjustWindow(QWidget):
         order = {s.name: k for k, s in enumerate(self.project.ag_stations)}
         return sorted(self.ag_stations, key=lambda s: order.get(s.name, len(order)))
 
+    def solve(self):
+        lines = self.active_lines()
+        if self.design is None or [id(v) for v in self.design[0]] != [id(v) for v in lines]:
+            self.design = lines, Adjustment(lines, self.stations)
+        return self.design[1].invert(self.constraints())
+
     def adjust(self):
         self.result = None  # View and Output only after a successful adjustment
         try:
-            with busy():
-                lines = self.active_lines()
-                if self.design is None or [id(v) for v in self.design[0]] != [id(v) for v in lines]:
-                    self.design = lines, Adjustment(lines, self.stations)
-                result = self.design[1].invert(self.constraints())
+            result = background.run(self, "Adjustment", "Adjusting the network...", lambda progress: self.solve())
         except GravitasError as problem:
             text = problem.message
             if problem.code == "noAG":
@@ -334,27 +335,23 @@ class AdjustWindow(QWidget):
     # ------------------------------------------------------------------ LOOCV
     def run_loocv(self):
         constraints = self.constraints()
-        progress = QProgressDialog("Running LOOCV...", "", 0, max(len(constraints), 1), self)
-        progress.setCancelButton(None)
-        progress.setWindowTitle("LOOCV")
-        progress.setWindowModality(Qt.WindowModality.WindowModal)
-        progress.setMinimumDuration(0)
+        lines = self.active_lines()
 
-        def step(text):
-            found = re.match(r"LOOCV (\d+)/", text)
-            progress.setLabelText(text)
-            progress.setValue(int(found[1]) if found else 0)
-            QApplication.processEvents()
+        def work(progress):
+            def step(text):
+                found = re.match(r"LOOCV (\d+)/", text)
+                progress(int(found[1]) if found else 0, len(constraints), text)
 
-        step("Running LOOCV...")
+            return loocv(lines, self.stations, constraints, progress=step)
+
         try:
-            results = loocv(self.active_lines(), self.stations, constraints, progress=step)
+            results = background.run(self, "LOOCV", "Running LOOCV...", work, can_cancel=True)
+        except background.Cancelled:
+            self.window().statusBar().showMessage("LOOCV cancelled.", 8000)
+            return
         except GravitasError as problem:
             dialogs.error(self, "LOOCV not run", problem.message)
             return
-        finally:
-            progress.close()
-            progress.deleteLater()
         self.loocv_results = results
         self.loocv_window = PlotWindow("LOOCV", (1000, 600), self)
         loocv_figure(self.loocv_window.figure, results)
@@ -393,7 +390,7 @@ class AdjustWindow(QWidget):
 
 
 def write_loocv(path, results) -> None:
-    with open(path, "w", newline="", encoding="utf-8") as stream:
+    with whole_file(path) as new, open(new, "w", newline="", encoding="utf-8") as stream:
         table = csv.writer(stream)
         table.writerow(LOOCV_COLUMNS)
         for r in results:
@@ -514,13 +511,15 @@ class SaveDialog(QDialog):
         if grid is None:
             return
         try:
-            with busy():
-                rows = solution_rows(self.result_to_save, Geoid(grid))
-                kept, removed = filter_rows(
-                    rows, self.alphabetical.isChecked(), self.no_g.isChecked(), self.zero_height.isChecked(), sigma_max
-                )
-                if kept:
-                    write_solution(path, kept)
+            rows = background.run(
+                self, "Output", "Computing the anomalies...",
+                lambda progress: solution_rows(self.result_to_save, Geoid(grid)),
+            )
+            kept, removed = filter_rows(
+                rows, self.alphabetical.isChecked(), self.no_g.isChecked(), self.zero_height.isChecked(), sigma_max
+            )
+            if kept:
+                write_solution(path, kept)
         except GravitasError as problem:
             dialogs.error(self, "Output not saved", problem.message)
             return

@@ -9,7 +9,7 @@ import numpy as np
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QPlainTextEdit, QVBoxLayout, QWidget
 
 from ..core.errors import GravitasError
-from .common import button, dialogs, number
+from .common import button, dialogs, number, save_first
 
 SCINTREX = (
     "For a Scintrex CG-5 or CG-6, paste the values of the file example/scintrex_unit_calibration.txt (0, 100, 200, "
@@ -25,7 +25,7 @@ class InstrumentsWindow(QWidget):
         self.main, self.project = main, main.project
         self.drop = QComboBox()
         self.drop.setObjectName("dropInstruments")
-        self.drop.activated.connect(lambda _: self.show_calibration())
+        self.drop.activated.connect(lambda _: self.selected())
         self.new = button("New", "cmdNew", self.create)
         self.remove = button(
             "Remove", "cmdRemove", self.delete,
@@ -62,9 +62,29 @@ class InstrumentsWindow(QWidget):
             widget.setEnabled(bool(self.names()))
         self.show_calibration()
 
+    def unsaved(self) -> str:
+        if not self.table.document().isModified() or not self.shown_name:
+            return ""
+        return f"The calibration of gravimeter {self.shown_name} was changed and not saved."
+
+    def save_all(self) -> bool:
+        self.drop.setCurrentText(self.shown_name)
+        self.store()
+        return not self.unsaved()
+
+    def selected(self):
+        """Another gravimeter was chosen in the list."""
+        wanted = self.drop.currentText()
+        if wanted != self.shown_name and self.unsaved() and not save_first(self, self.unsaved(), self.save_all):
+            self.drop.setCurrentText(self.shown_name)
+            return
+        self.drop.setCurrentText(wanted)
+        self.show_calibration()
+
     def show_calibration(self):
         """The calibration of the selected gravimeter; a new one has none yet."""
         table = self.project.instruments.get(self.drop.currentText())
+        self.shown_name = self.drop.currentText()
         empty = table is None or (len(table) == 1 and table[0] == 0)
         self.table.setPlainText("" if empty else "\n".join(f"{v:.3f}" for v in table))
 
@@ -101,6 +121,7 @@ class InstrumentsWindow(QWidget):
             self.project.instruments[name] = previous
             dialogs.error(self, "Calibration not saved", problem.message)
             return
+        self.table.document().setModified(False)
         self.window().statusBar().showMessage(f"Calibration of {name} saved ({len(values)} values).", 8000)
 
     def create(self):
@@ -118,6 +139,8 @@ class InstrumentsWindow(QWidget):
             return
         if name in (n.lower() for n in self.project.instruments):
             dialogs.error(self, "Instrument not created", f"An instrument named {name} already exists in this project.")
+            return
+        if self.unsaved() and not save_first(self, self.unsaved(), self.save_all):
             return
         self.project.instruments[name] = np.zeros(1)
         try:
@@ -157,6 +180,10 @@ class InstrumentsWindow(QWidget):
         )
         if answer != "Remove":
             return
-        self.project.remove_instrument(name)
+        try:
+            self.project.remove_instrument(name)
+        except GravitasError as problem:
+            dialogs.error(self, "Gravimeter not removed", problem.message)
+            return
         self.fill()
         dialogs.info(self, "Gravimeter removed", f"Gravimeter {name} was removed from this project.")

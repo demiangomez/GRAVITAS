@@ -19,8 +19,8 @@ from PySide6.QtWidgets import (
 from ..core.distance import geodesic_distance
 from ..core.errors import GravitasError
 from ..core.station import Station, find_station
-from . import theme
-from .common import MARK, busy, button, dialogs, fill_list, number
+from . import background, theme
+from .common import MARK, button, dialogs, fill_list, number, save_first
 
 NEAR_KM = 80
 
@@ -246,15 +246,32 @@ class StationsDialog(QDialog):
         self.stations = [s for s in self.stations if s.name != name]
         self.fill(self.stations[min(row, len(self.stations) - 1)].name if self.stations else None)
 
-    def finish(self):
-        """Write the changes to the project and to its saved lines, and close."""
+    def reject(self):
+        if self.modified:
+            what = "These stations have changes that were not saved: " + ", ".join(sorted(self.modified)) + "."
+            if not save_first(self, what, self.save_changes):
+                return
+            self.modified.clear()
+        super().reject()
+
+    def save_changes(self) -> bool:
         if self.modified:
             try:
-                with busy():
-                    self.project.update_stations(list(self.modified.values()))
+                changed = list(self.modified.values())
+                background.run(
+                    self, "Benchmarks", "Updating the stations and their lines...",
+                    lambda progress: self.project.update_stations(changed),
+                )
             except GravitasError as problem:
                 dialogs.error(self, "Benchmarks not saved", problem.message)
-                return
+                return False
+            self.modified.clear()
+        return True
+
+    def finish(self):
+        """Write the changes to the project and to its saved lines, and close."""
+        if not self.save_changes():
+            return
         if self.choosing and self.station() is not None:
             self.chosen = find_station(self.project.stations, self.name())
         self.accept()

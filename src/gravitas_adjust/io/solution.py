@@ -8,6 +8,7 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from ..core.errors import GravitasError
+from .whole_file import whole_file
 
 HEADER = [
     "Number",
@@ -72,7 +73,8 @@ def write_solution(path, rows) -> None:
             f"{_fixed(r.undulation, 14, 3)}"
         )
     try:
-        Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+        with whole_file(path) as new:
+            new.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
     except OSError as problem:
         raise GravitasError(
             "write",
@@ -92,11 +94,12 @@ def write_kml(path, stations, gravity) -> None:
         f"<Point><coordinates>{s.lon:.10f},{s.lat:.10f},{s.height:.4f}</coordinates></Point></Placemark>\n"
         for s, g in zip(stations, gravity)
     )
-    Path(path).write_text(
-        '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>\n'
-        f"<name>{escape(Path(path).stem)}</name>\n{marks}</Document></kml>\n",
-        encoding="utf-8",
-    )
+    with whole_file(path) as new:
+        new.write_text(
+            '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>\n'
+            f"<name>{escape(Path(path).stem)}</name>\n{marks}</Document></kml>\n",
+            encoding="utf-8",
+        )
 
 
 def read_solution(path) -> list[SolutionRow]:

@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QLineEdit, QList
 
 from ..core.compare import compare_solutions
 from ..core.errors import GravitasError
+from ..io.whole_file import whole_file
 from .common import button, dialogs, fill_list, fixed_font, number
 from .plots import PlotWindow, comparison_figures
 
@@ -102,7 +103,7 @@ class CompareWindow(QWidget):
         if not path:
             return
         try:
-            with open(path, "w", newline="", encoding="utf-8") as stream:
+            with whole_file(path) as new, open(new, "w", newline="", encoding="utf-8") as stream:
                 table = csv.writer(stream)
                 table.writerow(COLUMNS)
                 table.writerows([getattr(c, name) for name in COLUMNS] for c in self.comparison.common)

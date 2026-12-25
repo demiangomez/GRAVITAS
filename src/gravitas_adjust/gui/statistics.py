@@ -20,6 +20,7 @@ from ..core.errors import GravitasError
 from .adjust import without_closure
 from . import theme
 from .common import OFF, busy, button, dialogs, fill_list
+from .line_window import line_draft
 from .map_view import NORMAL, SELECTED, WRONG, MapView
 from .plots import PlotWindow, draw_line_information, network_figure
 
@@ -190,6 +191,18 @@ class StatisticsWindow(QWidget):
         self.line_selected(i)  # straight to the instrument: by way of the first one, its list would move
         self.fill_stations(j)
         self.plot(row, False)
+
+    def unsaved(self) -> str:
+        names = [f"  - {self.lines[row].line_name}" for row in sorted(self.changed)]
+        return "These lines have changes that were not saved:\n" + "\n".join(names) if names else ""
+
+    def save_all(self) -> bool:
+        self.save()
+        return not self.changed
+
+    def drafts(self) -> dict[str, dict]:
+        lines = [self.lines[row] for row in sorted(self.changed)]
+        return {f"statistics_{line.file_name}": line_draft(line.file_name, line) for line in lines}
 
     def save(self):
         """Write the lines that changed; the others are not touched."""

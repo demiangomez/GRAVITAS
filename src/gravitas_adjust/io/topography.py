@@ -51,8 +51,12 @@ def topography(lon_limits, lat_limits):
                 with _one_download:
                     if not file.is_file():
                         _download(f"{SERVER}/{dataset}.nc?{variable}{query}", variable, file)
-            with np.load(file) as saved:
-                return saved["elevation"], saved["lon"], saved["lat"], name
+            try:
+                with np.load(file) as saved:
+                    return saved["elevation"], saved["lon"], saved["lat"], name
+            except Exception:
+                file.unlink(missing_ok=True)  # a damaged copy: it is downloaded again the next time
+                raise
         except Exception:  # no internet, server down, damaged copy: try the next source
             continue
     return None, None, None, "none"

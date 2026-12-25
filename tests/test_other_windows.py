@@ -308,7 +308,7 @@ def test_empty_project(main, answers, dialog_script, tmp_path):
 
 def test_damaged_project(main, answers, saved_example, tmp_path):
     folder = tmp_path / "project"
-    shutil.copytree(saved_example, folder)
+    shutil.copytree(saved_example, folder, ignore=shutil.ignore_patterns("backup"))
     line = sorted((folder / "lines").iterdir())[0]
     line.write_text(line.read_text()[:200])
     assert not main.open_folder(folder)

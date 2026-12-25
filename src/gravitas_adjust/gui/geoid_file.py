@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-import threading
-
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QProgressDialog
-
 from ..core.errors import GravitasError
 from ..core.geoid import GRID_NAME, Geoid
 from ..io import geoid_download, settings
+from . import background
 from .common import dialogs
 
 
@@ -22,8 +18,8 @@ def find_geoid(parent):
         answer = dialogs.question(
             parent, "Geoid model needed",
             "The free-air and Bouguer anomalies need the EGM2008 geoid grid of NGA (1 x 1 arc-minute), which is not on "
-            "this computer yet. GRAVITAS can download it now (828 MB; it uses 933 MB of disk and it is needed only "
-            f"once). If you already have the file, choose it; it is named:\n\n{GRID_NAME}",
+            "this computer yet. GRAVITAS can download it now (828 MB; it needs 1.8 GB free while it works and it uses "
+            f"933 MB later; it is needed only once). If you already have the file, choose it; it is named:\n\n{GRID_NAME}",
             ["Download", "Choose the file...", "Cancel"], "Cancel",
         )
         if answer == "Cancel":
@@ -47,38 +43,13 @@ def find_geoid(parent):
 
 def download(parent):
     """Download in the background, with a window to see it and to cancel it. Path, or None."""
-    box = QProgressDialog("Downloading the EGM2008 geoid grid...", "Cancel", 0, geoid_download.BYTES // 1_000_000, parent)
-    box.setWindowTitle("EGM2008 geoid grid")
-    box.setWindowModality(Qt.WindowModality.WindowModal)
-    box.setMinimumDuration(0)
-    state = {"done": 0, "cancel": False, "path": None, "problem": None}
-
-    def progress(done):
-        state["done"] = done
-        if state["cancel"]:
-            raise geoid_download.Cancelled
-
-    def work():
-        try:
-            state["path"] = geoid_download.download_grid(progress)
-        except geoid_download.Cancelled:
-            pass
-        except Exception as problem:
-            state["problem"] = problem
-
-    thread = threading.Thread(target=work, daemon=True)
-    thread.start()
-    while thread.is_alive():
-        megabytes = state["done"] // 1_000_000
-        box.setValue(min(megabytes, box.maximum() - 1))  # the last step closes the window
-        box.setLabelText(f"Downloading the EGM2008 geoid grid: {megabytes} of {box.maximum()} MB")
-        QApplication.processEvents()
-        if box.wasCanceled():
-            state["cancel"] = True
-            break
-        thread.join(0.05)
-    box.close()
-    box.deleteLater()
-    if state["problem"] is not None:
-        dialogs.error(parent, "Geoid grid not downloaded", str(getattr(state["problem"], "message", state["problem"])))
-    return state["path"]
+    try:
+        return background.run(
+            parent, "EGM2008 geoid grid", "Downloading the EGM2008 geoid grid...", geoid_download.download_grid,
+            can_cancel=True,
+        )
+    except background.Cancelled:
+        return None
+    except GravitasError as problem:
+        dialogs.error(parent, "Geoid grid not downloaded", problem.message)
+        return None
