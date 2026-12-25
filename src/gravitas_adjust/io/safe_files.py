@@ -161,8 +161,9 @@ def finish_pending(folder: Path) -> None:
             raise GravitasError(
                 "pending", f"A change of this project was interrupted and cannot be completed ({PENDING}: {problem})."
             ) from problem
-    for place in (folder, folder / "lines", folder / "instruments"):
-        _remove(place.glob("*.json" + NEW))
+    for place in (folder, folder / BACKUP):
+        for part in (place, place / "lines", place / "instruments"):
+            _remove(part.glob("*.json" + NEW))
 
 
 def restore(folder: Path, path: Path) -> None:

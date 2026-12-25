@@ -282,7 +282,7 @@ for k in range(1, 100000):
 
 
 def kill():
-    folder, between, killed_with_work = fresh(), 0, 0
+    folder, between, killed_with_work, left = fresh(), 0, 0, set()
     names = {f.name for f in folder.rglob("*")}
     for k in range(150):
         process = subprocess.Popen(
@@ -311,7 +311,8 @@ def kill():
             round(s.height, 3) for line in project.lines for s in line.stations if s.name == "nd01"
         }
         between += len(heights) != 1
-    left = sorted({f.name for f in folder.rglob("*")} - names - {"backup"})
+        left |= {f.relative_to(folder).as_posix() for f in folder.rglob("*") if f.name not in names | {"backup"}}
+    left = sorted(left)
     print(
         f"kill: 150 times, {killed_with_work} in the middle of a change, {between} projects with two heights, "
         f"left {left[:5]}"

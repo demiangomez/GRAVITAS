@@ -581,3 +581,16 @@ def test_adjustment_says_that_the_project_changed(example, answers):
     example.project.save_line(line)
     w.adjust()
     assert [s[0] for s in answers.said if s[1] == "The project changed"] == ["notice"]
+
+
+def test_half_files_of_a_stopped_write_are_cleaned(saved_example, tmp_path):
+    """A program killed while it writes leaves .new files, also in the folder of the previous versions."""
+    folder = tmp_path / "project"
+    shutil.copytree(saved_example, folder)
+    before = contents(folder)
+    for place in ("", "lines", "instruments", "backup", "backup/lines", "backup/instruments"):
+        (folder / place).mkdir(parents=True, exist_ok=True)
+        (folder / place / "half.json.new").write_text("{")
+    Project.open(folder)
+    assert not list(folder.rglob("*.new"))
+    assert contents(folder) == before
