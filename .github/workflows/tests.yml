@@ -1,0 +1,36 @@
+name: tests
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.13"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Libraries of Qt
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1
+      - name: Only synthetic data
+        run: python tools/check_no_real_data.py
+      - name: Build the package
+        run: uv build --wheel
+      - name: Install it as a user does
+        shell: bash
+        run: |
+          uv venv --python ${{ matrix.python }} clean
+          uv pip install --python clean "$(ls dist/*.whl)[test]"
+          uv run --no-project --python clean gravitas --version
+      - name: Tests on the installed package
+        shell: bash
+        run: |
+          mkdir away && cp -R tests away/ && cd away
+          uv run --no-project --python ../clean python -m pytest -q tests -W ignore

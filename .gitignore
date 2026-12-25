@@ -9,3 +9,5 @@ dist/
 !src/gravitas_adjust/data/**/*.mat
 egm2008/
 reference_values/
+.ruff_cache/
+clean/

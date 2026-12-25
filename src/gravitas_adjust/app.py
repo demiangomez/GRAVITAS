@@ -2,7 +2,25 @@
 
 from __future__ import annotations
 
+import shutil
 import sys
+from pathlib import Path
+
+
+HELP = """gravitas                    open the program
+gravitas FOLDER             open the program with a project
+gravitas --example FOLDER   make a folder with the files of the example network
+gravitas --version          show the version"""
+
+
+def copy_example(folder) -> int:
+    folder = Path(folder)
+    if folder.exists():
+        print(f"{folder} already exists. Choose another name; nothing was written.")
+        return 1
+    shutil.copytree(Path(__file__).parent / "data" / "example", folder)
+    print(f"The example network was written in {folder.resolve()}")
+    return 0
 
 
 def make_application():
@@ -33,8 +51,10 @@ def main() -> int:
         print(f"GRAVITAS {__version__}")
         return 0
     if arguments and arguments[0] in ("--help", "-h"):
-        print("gravitas            open the program\ngravitas FOLDER     open the program with a project")
+        print(HELP)
         return 0
+    if arguments and arguments[0] == "--example":
+        return copy_example(arguments[1] if len(arguments) > 1 else "gravitas_example")
     application = make_application()
     from .gui.main_window import MainWindow
 

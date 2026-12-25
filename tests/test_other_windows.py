@@ -343,3 +343,10 @@ def test_coordinates_out_of_range():
     bad.lat = float("nan")
     with pytest.raises(GravitasError, match="out of range for: ab01"):
         undulations(None, [bad])
+
+
+def test_example_folder(tmp_path, capsys):
+    from gravitas_adjust.app import copy_example
+
+    assert copy_example(tmp_path / "new") == 0 and (tmp_path / "new" / "expected_solution.txt").is_file()
+    assert copy_example(tmp_path / "new") == 1 and "already exists" in capsys.readouterr().out
