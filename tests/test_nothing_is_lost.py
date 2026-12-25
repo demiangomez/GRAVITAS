@@ -594,3 +594,44 @@ def test_half_files_of_a_stopped_write_are_cleaned(saved_example, tmp_path):
     Project.open(folder)
     assert not list(folder.rglob("*.new"))
     assert contents(folder) == before
+
+
+@pytest.mark.parametrize("name", ["project.json", "lines/nd01-nd02-2026-03-02.json"])
+def test_file_in_use_is_not_a_damaged_file(saved_example, tmp_path, monkeypatch, name):
+    """Windows: a file held for a moment by another program is read again; held for longer, its older version is not
+    offered as if the file were damaged."""
+    folder = tmp_path / "project"
+    shutil.copytree(saved_example, folder)
+    line = Project.open(folder).lines[0]
+    line.comments = "changed"
+    Project.open(folder).save_line(line, overwrite=True)  # there is a previous version that could be offered
+    before = contents(folder)
+    real, tries = Path.read_bytes, []
+
+    def held(path, for_ever):
+        if path == folder / name:
+            tries.append(path)
+            if for_ever or len(tries) < 4:
+                raise PermissionError(errno.EACCES, "Permission denied")
+        return real(path)
+
+    monkeypatch.setattr(safe_files.sys, "platform", "win32")
+    monkeypatch.setattr(safe_files.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(Path, "read_bytes", lambda path: held(path, False))
+    assert len(Project.open(folder).lines) == 16 and len(tries) == 4
+    monkeypatch.setattr(Path, "read_bytes", lambda path: held(path, True))
+    with pytest.raises(GravitasError) as problem:
+        Project.open(folder)
+    assert problem.value.code == "held" and "damaged" not in problem.value.message
+    monkeypatch.undo()
+    assert contents(folder) == before
+
+
+def test_file_of_a_newer_version_is_not_replaced(saved_example, tmp_path):
+    folder = tmp_path / "project"
+    shutil.copytree(saved_example, folder)
+    path = folder / "lines" / "nd01-nd02-2026-03-02.json"
+    path.write_text(path.read_text(encoding="utf-8").replace('"version": 1', '"version": 99'), encoding="utf-8")
+    with pytest.raises(GravitasError) as problem:
+        Project.open(folder)
+    assert problem.value.code == "version" and "update the program" in problem.value.message

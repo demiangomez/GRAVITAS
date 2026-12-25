@@ -414,6 +414,7 @@ When a file is loaded, GRAVITAS shows one box with the points to check, grouped 
 | LOOCV needs at least two AG stations | only one AG station is active | add or switch on AG stations |
 | Changes not saved | you are closing a window with changes | **Save**, **Don't save**, or **Cancel** to stay in the window (Section 2) |
 | Work that was not saved | the last session did not end well | **Recover** opens the changes in their window; check them and press Save there (Section 2) |
+| ... the file cannot be read now | another program is using the file, or its disk or cloud folder does not answer | wait a moment and open the project again; the file is not damaged |
 | Damaged project files | a file of the project cannot be read | use the previous version that GRAVITAS offers, or put back your own copy (Section 2) |
 | The project ... is open in GRAVITAS on the computer ... | another person, or another window of the program, has the project open | close it there first (Section 2) |
 | Line ... was changed and saved in another window | the same line was open in two windows | **Cancel** keeps the version saved in the project; **Save this one** replaces it (Section 2) |

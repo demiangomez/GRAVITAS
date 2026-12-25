@@ -26,7 +26,7 @@ from ..core.errors import GravitasError
 from ..core.line import GravityLine
 from ..core.observation import Direction, Observation
 from ..core.station import Station, find_station
-from .safe_files import backup_path, finish_pending, restore, write_files
+from .safe_files import backup_path, finish_pending, read, restore, write_files
 
 VERSION = 1
 _versions = itertools.count(1)  # one for each time that a line is read or saved
@@ -36,8 +36,8 @@ STATION_FIELDS = ("name", "lat", "lon", "height", "offset", "x", "y", "z", "abso
 # ----------------------------------------------------------------------- reading
 def _read(path: Path, kind: str) -> dict:
     try:
-        content = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as problem:
+        content = json.loads(read(path))
+    except ValueError as problem:
         raise GravitasError(
             "unreadable", f"{path.name}: the file cannot be read (it is damaged or it is not a GRAVITAS file: {problem})"
         ) from problem
@@ -202,6 +202,8 @@ class Project:
             try:
                 project._load(path)
             except GravitasError as problem:
+                if problem.code in ("held", "version"):  # the file is good: its previous version must not replace it
+                    raise
                 problems.append(problem.message)
                 damaged.append(path)
             if progress:

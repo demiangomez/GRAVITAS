@@ -79,6 +79,24 @@ def _replace(source: Path, target: Path) -> None:
             time.sleep(0.1)
 
 
+def read(path: Path) -> str:
+    """Text of a file of the project. A file that another program holds is not a damaged file: it tries for one second,
+    as _replace does, and then says so."""
+    for attempt in range(11):
+        try:
+            return path.read_bytes().decode("utf-8")
+        except OSError as problem:
+            if isinstance(problem, PermissionError) and sys.platform == "win32" and attempt < 10:
+                time.sleep(0.1)
+                continue
+            raise GravitasError(
+                "held",
+                f"{path.name}: the file cannot be read now ({problem.strerror or problem}). Another program may be using "
+                "it, its folder may be on a disk or a cloud service that does not answer, or you may not have permission "
+                "to read it. Nothing was changed; try again.",
+            ) from problem
+
+
 def backup_path(folder: Path, path: Path) -> Path:
     return folder / BACKUP / path.relative_to(folder)
 
@@ -149,7 +167,7 @@ def finish_pending(folder: Path) -> None:
     journal = folder / PENDING
     if journal.is_file():
         try:
-            names = json.loads(journal.read_text(encoding="utf-8"))["files"]
+            names = json.loads(read(journal))["files"]
             paths = [folder / name for name in names]
             if any(folder.resolve() not in path.resolve().parents for path in paths):
                 raise ValueError("a file outside the project")
