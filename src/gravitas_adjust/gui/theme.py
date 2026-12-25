@@ -254,7 +254,7 @@ QPushButton[kind="primary"]:pressed {{ background-color: {SCARLET_DARKEST}; }}
 QPushButton[kind="primary"]:disabled {{ background-color: {BORDER}; color: {SECONDARY}; border-color: {BORDER}; }}
 
 QToolButton[role="task"] {{ background-color: {CARD}; color: {GREY_DARK}; font-size: 17px; border: 1px solid {BORDER_LIGHT};
-    border-radius: 16px; padding: 12px; font-weight: 600; }}
+    border-radius: 16px; padding: 12px 2px; font-weight: 600; }}
 QToolButton[role="task"]:hover {{ background-color: {HOVER}; border-color: {GREY}; }}
 QToolButton[role="task"]:focus {{ border: 2px solid {SCARLET}; }}
 QToolButton[role="task"]:pressed {{ background-color: {GREY_LIGHT}; border: 2px solid {SCARLET}; }}
@@ -351,7 +351,7 @@ def number_row(cards) -> QWidget:
     row = QWidget()
     layout = QHBoxLayout(row)
     layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(10)
+    layout.setSpacing(14)
     for card in cards:
         layout.addWidget(card, 1)
     return row

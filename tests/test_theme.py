@@ -172,11 +172,31 @@ def test_folder_card(main, saved_example):
     assert main.centralWidget().layout().totalMinimumSize().width() <= width
 
 
-def test_title_of_the_tasks_in_line_with_the_card(main):
-    title = next(label for label in main.findChildren(QLabel) if label.text() == "Main tasks")
-    first = control(main, "task_mnuAddInstrument")
-    assert title.mapTo(main, title.rect().topLeft()).x() == first.mapTo(main, first.rect().topLeft()).x()
-    assert title.indent() == 16  # the radius of the corners of the buttons
+def test_buttons_are_a_group_without_title(main):
+    """Only space between the numbers and the buttons, more than between two rows of buttons."""
+    def top(widget):
+        return widget.mapTo(main, widget.rect().topLeft()).y()
+
+    card = main.numbers["lines"]
+    first, below = control(main, "task_mnuAddInstrument"), control(main, "task_mnuAdjust")
+    end = top(card) + card.height()
+    assert not [w.text() for w in main.findChildren(QLabel) if w.isVisible() and end <= top(w) < top(first)]
+    assert top(first) - end > 1.5 * (top(below) - top(first) - first.height())
+
+
+@pytest.mark.parametrize("pixels", [17, 30])  # 30: a computer with much wider letters
+def test_cards_and_buttons_share_columns(main, pixels):
+    def sides(widget):
+        left = widget.mapTo(main, widget.rect().topLeft()).x()
+        return left, left + widget.width()
+
+    tasks = [t for t in main.findChildren(QToolButton) if t.objectName().startswith("task_")]
+    main.centralWidget().setStyleSheet(f"QToolButton {{ font-size: {pixels}px; }}")
+    for _ in range(5):
+        QApplication.processEvents()
+    for k, card in enumerate(main.numbers.values()):
+        for task in (tasks[k], tasks[k + 4]):
+            assert all(abs(a - b) <= 2 for a, b in zip(sides(card), sides(task))), task.text()
 
 
 def test_main_button_of_a_message_is_scarlet(qapp):

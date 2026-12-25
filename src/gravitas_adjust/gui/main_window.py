@@ -110,12 +110,6 @@ class MainWindow(QMainWindow):
         }
         for card in self.numbers.values():
             theme.shadow(card)
-        inside.addWidget(theme.number_row(self.numbers.values()))
-        title = theme.section("Main tasks")
-        title.setFont(theme.ui_font(13))
-        title.setIndent(16)  # where the rounded corner of the buttons ends, in line with the card of the project
-        inside.addSpacing(4)
-        inside.addWidget(title)
         inside.addLayout(self._tasks())
         inside.addStretch(1)
         credit = QLabel("Geodesy and Geodynamics Group | School of Earth Sciences | The Ohio State University")
@@ -124,7 +118,7 @@ class MainWindow(QMainWindow):
         inside.addWidget(credit)
         page.addLayout(inside, 1)
         self.setCentralWidget(body)
-        self.resize(940, 690)
+        self.resize(940, 670)
 
     def _header(self):
         header = QFrame()
@@ -195,6 +189,10 @@ class MainWindow(QMainWindow):
         """Large buttons for the menus used most, in the order of the work. Each one is the same action as its menu."""
         grid = QGridLayout()
         grid.setSpacing(14)
+        for k, card in enumerate(self.numbers.values()):  # the numbers of the project, in the columns of the buttons
+            grid.addWidget(card, 0, k)
+            grid.setColumnStretch(k, 1)
+        grid.setRowMinimumHeight(1, 14)  # an empty row: the buttons are another group and need no title
         self.project_tasks = []
         for k, (text, drawing, tag, needs_project) in enumerate(
             (
@@ -225,7 +223,7 @@ class MainWindow(QMainWindow):
                 task.setEnabled(False)
                 task.setToolTip("Set the working folder first")
                 self.project_tasks.append(task)
-            grid.addWidget(task, k // 4, k % 4)
+            grid.addWidget(task, 2 + k // 4, k % 4)
         return grid
 
     def show_numbers(self):
