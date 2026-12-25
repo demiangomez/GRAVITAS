@@ -26,7 +26,7 @@ GRAVITAS runs on macOS, Windows and Linux. You do not need to have Python or MAT
 3. Close the window, open a new one, and install GRAVITAS:
 
    ```text
-   uv tool install gravitas-adjust
+   uv tool install --python 3.13 gravitas-adjust
    ```
 
 4. Type `gravitas` to open the program. To update it later, type `uv tool upgrade gravitas-adjust`.
@@ -35,7 +35,7 @@ If you already use Python (3.11 or later), `pip install gravitas-adjust` does th
 
 **Folders.** Make one empty folder for each project; GRAVITAS fills it (Section 2). Your field files (lines, calibration tables) stay in their own folder: GRAVITAS reads them when they are imported and saves what it needs in the project folder.
 
-**Projects of the MATLAB version.** Install GRAVITAS with `uv tool install "gravitas-adjust[matlab]"` and open the folder of the project. GRAVITAS imports it into a new folder next to it, with `_python` at the end of the name, and does not change the MATLAB project.
+**Projects of the MATLAB version.** To open them GRAVITAS needs one more package: close GRAVITAS, type `uv tool install --python 3.13 "gravitas-adjust[matlab]"`, start it again and open the folder of the project. (The package is ready to use on Macs with an Apple processor and on Windows and Linux computers with an Intel or AMD processor; on others it needs a C compiler.) GRAVITAS imports it into a new folder next to it, with `_python` at the end of the name, and does not change the MATLAB project.
 
 **Geoid grid.** The free-air and Bouguer anomalies need the EGM2008 geoid grid of NGA (1 x 1 arc-minute). The first time you save a solution GRAVITAS offers to download it (828 MB; it uses 933 MB of disk). It is downloaded only once and checked: it is accepted only when it is identical to the file of NGA. If you already have the file `Und_min1x1_egm2008_isw=82_WGS84_TideFree_SE`, choose it instead.
 

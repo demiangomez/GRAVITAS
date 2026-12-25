@@ -23,7 +23,7 @@ powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | ie
 Close the window, open a new one and install GRAVITAS:
 
 ```
-uv tool install gravitas-adjust
+uv tool install --python 3.13 gravitas-adjust
 ```
 
 If you already use Python (3.11 or later): `pip install gravitas-adjust`.
@@ -44,7 +44,8 @@ makes the folder `gravitas_example` with the line files, the calibration tables,
 values and the solution that you should obtain (`expected_solution.txt`).
 
 - Projects of the MATLAB version: open their folder. GRAVITAS imports them into a new folder and does not change them.
-  This needs one more package: `uv tool install "gravitas-adjust[matlab]"`.
+  This needs one more package: `uv tool install --python 3.13 "gravitas-adjust[matlab]"`. It is ready to use on Macs with
+  an Apple processor and on Windows and Linux computers with an Intel or AMD processor; on others it needs a C compiler.
 - The free-air and Bouguer anomalies need the EGM2008 geoid grid (1 x 1 arc-minute). GRAVITAS offers to download it
   (828 MB, only once) the first time you save a solution, or you choose the file if you have it.
 - The relief of the maps is downloaded from NOAA (a few hundred kilobytes for each region) and kept on your computer. Set

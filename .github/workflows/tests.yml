@@ -29,6 +29,17 @@ jobs:
           uv venv --python ${{ matrix.python }} clean
           uv pip install --python clean "$(ls dist/*.whl)[test]"
           uv run --no-project --python clean gravitas --version
+      - name: Commands of the guide, without compiling anything
+        if: matrix.python == '3.13'
+        shell: bash
+        run: |
+          wheel="$(pwd)/$(ls dist/*.whl)"
+          uv tool install --python 3.13 "$wheel"
+          uv tool install --python 3.13 --no-build "gravitas-adjust[matlab] @ file://$(cygpath -m "$wheel" 2>/dev/null | sed 's|^|/|' || echo "$wheel")"
+          export PATH="$(uv tool dir --bin):$PATH"
+          gravitas --version
+          gravitas --example gravitas_example
+          "$(ls -d "$(uv tool dir)"/gravitas-adjust/bin/python "$(uv tool dir)"/gravitas-adjust/Scripts/python.exe 2>/dev/null | head -1)" -c "import matio"
       - name: Tests on the installed package
         shell: bash
         run: |
