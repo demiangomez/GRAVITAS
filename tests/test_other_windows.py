@@ -350,3 +350,80 @@ def test_example_folder(tmp_path, capsys):
 
     assert copy_example(tmp_path / "new") == 0 and (tmp_path / "new" / "expected_solution.txt").is_file()
     assert copy_example(tmp_path / "new") == 1 and "already exists" in capsys.readouterr().out
+
+
+def test_initial_states(example, dialog_script):
+    """The boxes and buttons start as in the .fig files of MATLAB."""
+    from gravitas_adjust.gui.line_window import LineWindow
+    from gravitas_adjust.gui.stations import StationsDialog
+
+    def states(window, tags):
+        return {tag: control(window, tag).isChecked() for tag in tags}
+
+    removes = {"chkZeroHRemove": True, "chkNoGRemove": True}
+    adjust = example.show_window(AdjustWindow)
+    press(adjust, "cmdAdjust")
+    press(adjust, "cmdView")
+    assert states(adjust.solution_window, removes) == removes
+    expected = removes | {"optAlphabetically": True, "optUncertainty": False, "chkSigmaRemove": True}
+
+    def look(d):
+        assert states(d, expected) == expected and control(d, "txtSigmaMax").text() == "1"
+        d.reject()
+
+    dialog_script.append(look)
+    press(adjust, "cmdOutput")
+    expected_line = {"optDeltas": True, "optRaw": False, "optLineTimes": False, "chkBothDirs": True}
+    assert states(example.show_window(LineWindow), expected_line) == expected_line
+    expected_statistics = {"optDeltas": True, "optTime": False, "optCompare": False}
+    assert states(example.show_window(StatisticsWindow), expected_statistics) == expected_statistics
+    chooser = StationsDialog(example.project, near=(40.3, -83.4))
+    assert not control(chooser, "chkHide").isChecked() and chooser.name() == "nd01"
+    control(chooser, "chkHide").setChecked(True)
+    assert chooser.list.item(0).text() == "nd01 (0 km)"
+
+
+def test_two_maps_one_download(monkeypatch, tmp_path):
+    """Two windows opened together share one download, and a slow server is not an error."""
+    import threading
+    import time
+
+    import numpy as np
+
+    from gravitas_adjust.io import topography as module
+
+    asked = []
+
+    def slow(url, variable, file):
+        asked.append(url)
+        time.sleep(0.3)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(file, elevation=np.ones((2, 2)), lon=np.arange(2.0), lat=np.arange(2.0))
+
+    monkeypatch.setenv("GRAVITAS_DATA", str(tmp_path))
+    monkeypatch.setenv("GRAVITAS_NO_DOWNLOAD", "0")
+    monkeypatch.setattr(module, "_download", slow)
+    answers = []
+    threads = [
+        threading.Thread(target=lambda: answers.append(module.topography((-83.7, -82.3), (39.7, 40.4)))) for _ in range(2)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(asked) == 1 and [a[3] for a in answers] == ["SRTM15+", "SRTM15+"]
+    assert module.PATIENCE >= 120
+
+
+def test_elevation_bar_fits(example):
+    """The numbers and the title of the elevation bar are inside the map window (they were cut off once)."""
+    import numpy as np
+
+    w = example.show_window(AbsoluteWindow)
+    lon, lat = np.linspace(-83.8, -82.2, 30), np.linspace(39.6, 40.5, 30)
+    for size in ((700, 500), (1300, 600), (600, 900)):
+        w.window().resize(*size)
+        w.map._draw_relief((np.full((30, 30), 300.0), lon, lat, "SRTM15+"))
+        w.map.canvas.draw()
+        box, page = w.map._bar_axes.get_tightbbox(), w.map.figure.bbox
+        assert box.x1 <= page.x1 and box.y0 >= 0 and box.y1 <= page.y1, size

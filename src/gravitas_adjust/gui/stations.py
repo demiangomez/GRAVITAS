@@ -43,9 +43,9 @@ class StationsDialog(QDialog):
         self.list.setObjectName("lstBenchmarks")
         self.list.currentRowChanged.connect(lambda _: self.show_station())
         self.list.itemDoubleClicked.connect(lambda _: self.finish())
-        self.hide_far = QCheckBox("Nearest benchmarks first (green: within 80 km)")
+        self.hide_far = QCheckBox("Hide unlikely benchmarks")
+        self.hide_far.setToolTip("Put the nearest benchmarks first, in green those within 80 km")
         self.hide_far.setObjectName("chkHide")
-        self.hide_far.setChecked(self.near is not None)
         self.hide_far.setVisible(self.near is not None)
         self.hide_far.toggled.connect(lambda _: self.fill(self.name()))
 

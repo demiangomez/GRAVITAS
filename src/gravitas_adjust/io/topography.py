@@ -13,6 +13,7 @@ from __future__ import annotations
 import io
 import math
 import os
+import threading
 import urllib.request
 
 import numpy as np
@@ -22,6 +23,8 @@ from .settings import user_folder
 MODELS = (("SRTM15+", "srtm15plus", "z", 240), ("ETOPO1", "etopo180", "altitude", 60))  # last: nodes per degree
 SERVER = "https://coastwatch.pfeg.noaa.gov/erddap/griddap"
 MARGIN = 3 / 60  # degrees beyond the map
+PATIENCE = 180  # s without an answer; the server took 21 s one day and 61 s another for the example region
+_one_download = threading.Lock()  # a second window waits for the file of the first one
 
 CLASS_LIMITS = (0, 200, 500, 1000, 2000, 3000, 6000)  # m, one fixed scale for every map
 # palette of the NOAA ETOPO1 relief map (etopo1.cpt of GMT) at the middle of each class, lightened 60 % towards white
@@ -45,7 +48,9 @@ def topography(lon_limits, lat_limits):
                 if os.environ.get("GRAVITAS_NO_DOWNLOAD") == "1":
                     continue
                 query = f"[({south / 10}):{stride}:({north / 10})][({west / 10}):{stride}:({east / 10})]"
-                _download(f"{SERVER}/{dataset}.nc?{variable}{query}", variable, file)
+                with _one_download:
+                    if not file.is_file():
+                        _download(f"{SERVER}/{dataset}.nc?{variable}{query}", variable, file)
             with np.load(file) as saved:
                 return saved["elevation"], saved["lon"], saved["lat"], name
         except Exception:  # no internet, server down, damaged copy: try the next source
@@ -58,7 +63,7 @@ def _download(url, variable, file) -> None:
 
     address = url.replace("[", "%5B").replace("]", "%5D")
     request = urllib.request.Request(address, headers={"User-Agent": "gravitas-adjust"})
-    with urllib.request.urlopen(request, timeout=60) as answer:  # measured: 21 s for the example region
+    with urllib.request.urlopen(request, timeout=PATIENCE) as answer:
         data = answer.read()
     with netcdf_file(io.BytesIO(data), mmap=False) as content:
         lat, lon = (np.array(content.variables[k][:], dtype=float) for k in ("latitude", "longitude"))

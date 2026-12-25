@@ -14,7 +14,6 @@ from matplotlib.collections import LineCollection
 from matplotlib.colors import ListedColormap, Normalize
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
-from mpl_toolkits.axes_grid1 import make_axes_locatable
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
@@ -81,6 +80,7 @@ class MapView(QWidget):
         self.figure = Figure(layout="constrained")
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.canvas.setObjectName("axMap")
+        self.canvas.setMinimumSize(360, 260)  # a narrow window never squeezes the map away
         self.toolbar = NavigationToolbar2QT(self.canvas, self)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -121,7 +121,7 @@ class MapView(QWidget):
         self.ax.set_xlim(x)
         self.ax.set_ylim(y)
         self.ax.tick_params(direction="out", labelsize=10)
-        self._bar_axes = make_axes_locatable(self.ax).append_axes("right", size="3%", pad=0.1)
+        self._bar_axes = self.ax.inset_axes((1.015, 0, 0.03, 1))  # inside the axes: the layout leaves room for its numbers
         self._bar = self.figure.colorbar(
             ScalarMappable(Normalize(0, 1), ListedColormap(CLASS_COLOURS)),
             cax=self._bar_axes,
