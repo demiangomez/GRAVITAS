@@ -14,10 +14,12 @@ from PySide6.QtWidgets import QDialog, QPushButton, QWidget  # noqa: E402
 from gravitas_adjust.gui import common  # noqa: E402
 
 EXAMPLE = Path(str(files("gravitas_adjust"))) / "data" / "example"
-LINES = [f"lines_excel/{n}" for n in ("nd01-nd02-2026-03-02", "nd02-nd03-2026-03-03", "nd03-nd04-2026-03-04",
-                                     "nd04-nd05-2026-03-05")]
-TABLET = [f"lines_log4g/{n}" for n in ("nd05-nd06-2026-03-06", "nd06-nd01-2026-03-07", "nd01-nd04-2026-03-08",
-                                      "nd03-sy25-2026-03-09")]
+LINES = [f"lines_excel/{n}" for n in (
+    "nd01-nd02-2026-03-02", "nd02-nd03-2026-03-03", "nd03-nd04-2026-03-04", "nd04-nd05-2026-03-05",
+    "nd05-nd07-2026-03-10", "nd07-nd08-2026-03-11", "nd09-nd10-2026-03-14", "nd02-sy47-2026-03-16")]
+TABLET = [f"lines_log4g/{n}" for n in (
+    "nd05-nd06-2026-03-06", "nd06-nd01-2026-03-07", "nd01-nd04-2026-03-08", "nd03-sy25-2026-03-09",
+    "nd08-nd04-2026-03-12", "nd05-nd09-2026-03-13", "nd10-nd01-2026-03-15", "nd08-sy50-2026-03-17")]
 
 
 class Answers:

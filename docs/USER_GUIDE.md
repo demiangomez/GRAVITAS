@@ -224,21 +224,21 @@ If you accept, the new coordinates are saved in the database and in every line t
 
 ## 11. Running the example network
 
-The command `gravitas --example gravitas_example` makes the folder `gravitas_example`, with a small network made with known gravity values, so you can check every result. It has 31 stations, 8 lines and 3 AG stations (nd01, nd03 and nd05), measured with three gravimeters (g101, g102 and g103). Four lines are Excel files and four are files from the field tablet (Log4G). The values are invented: the network is placed near Columbus, Ohio, but it is not a real survey.
+The command `gravitas --example gravitas_example` makes the folder `gravitas_example`, with a small network made with known gravity values, so you can check every result. It has 60 stations, 16 lines and 5 AG stations (nd01, nd03, nd05, nd08 and nd10), measured with three gravimeters (g101, g102 and g103). The lines form four closed loops, and three hanging lines (nd02-sy47, nd03-sy25 and nd08-sy50) end at a station that no other line reaches. The network covers about 180 km from north to south and 145 km from east to west. Eight lines are Excel files and eight are files from the field tablet (Log4G). The values are invented: the network is placed near Columbus, Ohio, but it is not a real survey.
 
 | File or folder | What it is |
 |---|---|
 | `instruments/` | calibration tables of the three gravimeters (text files) |
-| `lines_excel/` | four lines in the Excel format |
-| `lines_log4g/` | four lines in the tablet (Log4G) format |
-| `station_coordinates_gnss.txt` | GNSS coordinates of the 31 stations (geocentric X, Y, Z) |
-| `absolute_gravity_stations.csv` | AG value and uncertainty of nd01, nd03 and nd05 |
+| `lines_excel/` | eight lines in the Excel format |
+| `lines_log4g/` | eight lines in the tablet (Log4G) format |
+| `station_coordinates_gnss.txt` | GNSS coordinates of the 60 stations (geocentric X, Y, Z) |
+| `absolute_gravity_stations.csv` | AG value and uncertainty of the 5 AG stations |
 | `expected_solution.txt` | the solution you should obtain |
 | `true_gravity.csv` | the gravity values used to make the readings |
 | `all_observations.csv` | every reading of the network in one table |
 | `scintrex_unit_calibration.txt` | table of any Scintrex gravimeter (not used in the example) |
 
-Before you start, install GRAVITAS as explained in Section 1. The steps below take about 15 minutes.
+Before you start, install GRAVITAS as explained in Section 1. The steps below take about 25 minutes.
 
 ### 11.1 Start GRAVITAS
 
@@ -280,7 +280,7 @@ The main window now shows the working folder (Fig. 3; the description of the pro
 2. Press **Load from XLSX** and select the file `nd01-nd02-2026-03-02.xlsx` in `gravitas_example/lines_excel`.
 3. Click g101 in the **Instrument** list and **Forward** in the **Direction** list to see the readings and the line adjustment (Fig. 5).
 4. Press **Save line**. GRAVITAS writes `nd01-nd02-2026-03-02.json` in `example_project/lines`.
-5. Press **New line** and repeat steps 2 to 4 for the other three files of `lines_excel`.
+5. Press **New line** and repeat steps 2 to 4 for the other seven files of `lines_excel`.
 
 ![Line window after loading line nd01-nd02 (gravimeter g101, forward direction).](user_guide_images/05_line_window_excel_loaded.png)
 
@@ -289,20 +289,20 @@ The main window now shows the working folder (Fig. 3; the description of the pro
 1. In the line window, press **Load file from tablet** and select the file `nd01-nd04-2026-03-08.xlsx` in `gravitas_example/lines_log4g`.
 2. A window lists the tablet lines in the file, one per gravimeter (Fig. 6). Lines shown in green can be loaded together. Tick the three lines in the **Load** column and press **Load**.
 3. Check the line as in Section 11.4 (Fig. 7) and press **Save line**.
-4. Press **New line** and repeat for the other three files of `lines_log4g`.
+4. Press **New line** and repeat for the other seven files of `lines_log4g`.
 
 ![Selection of the tablet lines of one file.](user_guide_images/06_tablet_line_selection.png){width=70%}
 
 ![Line window after loading the tablet file of line nd01-nd04.](user_guide_images/07_line_window_tablet_loaded.png)
 
-The folder `example_project/lines` now has eight files.
+The folder `example_project/lines` now has 16 files.
 
 ### 11.6 Load the station heights
 
 The line files carry the latitude and longitude of each station but no height. The heights come from the GNSS file:
 
 1. Choose **Tools > Update station coordinates from a text file (X, Y, Z)...** and select `gravitas_example/station_coordinates_gnss.txt`.
-2. GRAVITAS compares the file with the project and lists what it will change: 31 stations to update. Press **Update 31 stations**.
+2. GRAVITAS compares the file with the project and lists what it will change: 60 stations to update. Press **Update 60 stations**.
 3. A message confirms the update (Fig. 8). The new coordinates are saved in `database.json` and in every line that uses each station.
 
 ![Message after the coordinate update.](user_guide_images/08_coordinates_updated.png){width=60%}
@@ -314,18 +314,18 @@ The heights are ellipsoidal heights (WGS84), the heights given by GNSS.
 1. Choose **Gravity > Absolute gravity points**.
 2. In **Available Gravity Benchmarks**, select nd01 and press **Add as Absolute Benchmark**.
 3. Select nd01 in **Absolute Gravity Benchmarks**, type its value and uncertainty from `absolute_gravity_stations.csv` (980114.458 and 0.002 mGal), and press **Save value**.
-4. Repeat for nd03 (980095.777 mGal) and nd05 (980056.505 mGal), both with 0.002 mGal (Fig. 9).
+4. Repeat for nd03 (980095.777 mGal), nd05 (980056.505 mGal), nd08 (980007.416 mGal) and nd10 (980133.691 mGal), all with 0.002 mGal (Fig. 9).
 5. Press **Save** at the bottom of the window to write the AG stations to the project, and close the window.
 
-![Absolute gravity window with the three AG stations of the example.](user_guide_images/09_absolute_gravity_window.png)
+![Absolute gravity window with the five AG stations of the example.](user_guide_images/09_absolute_gravity_window.png)
 
 ### 11.8 Adjust the network
 
 Choose **Gravity > Adjustment > Adjust...** and press **Adjust Network**. The map shows the lines, the AG stations (triangles) and the observations that the adjustment left out, in red or blue (Fig. 10). The **Adjustment Statistics** panel should show:
 
-- variance of unit weight 1.128;
-- chi-square test: passed (68 degrees of freedom, 1 iteration);
-- a priori uncertainty of the gravimeters: g101 0.012 mGal, g102 0.021 mGal, g103 0.034 mGal.
+- variance of unit weight 0.962;
+- chi-square test: passed (134 degrees of freedom, 1 iteration);
+- a priori uncertainty of the gravimeters: g101 0.015 mGal, g102 0.025 mGal, g103 0.032 mGal.
 
 ![Adjustment window after Adjust Network.](user_guide_images/10_adjust_window_after_adjust.png)
 
@@ -335,23 +335,25 @@ Press **Leave-one-out validation (LOOCV)...**. GRAVITAS removes each AG station 
 
 | AG station | Residual (mGal) | 2 sigma (mGal) |
 |---|---|---|
-| nd01 | +0.006 | 0.035 |
-| nd03 | −0.019 | 0.042 |
-| nd05 | +0.011 | 0.042 |
+| nd01 | +0.005 | 0.028 |
+| nd03 | −0.013 | 0.041 |
+| nd05 | +0.010 | 0.031 |
+| nd08 | −0.014 | 0.041 |
+| nd10 | −0.002 | 0.038 |
 
-The three residuals are inside their 95 % interval.
+The five residuals are inside their 95 % interval.
 
 ![LOOCV figure of the example: residual of each AG station with its 95 % interval, and box plot of the residuals.](user_guide_images/11_loocv_figure.png)
 
 ### 11.10 Save the solution
 
-Press **Output Result**. In the save window (Fig. 12), press the **...** button to choose the output file, for example `example_solution.txt`, keep the default options and press **Save**. GRAVITAS computes the geoid undulation of each station with EGM2008 and writes the gravity, uncertainty, free-air and Bouguer anomalies of the 31 stations. With the default options, stations with an uncertainty of 1 mGal or more, with zero ellipsoidal height, or without adjusted gravity are left out of the file; none of the example stations is in these groups.
+Press **Output Result**. In the save window (Fig. 12), press the **...** button to choose the output file, for example `example_solution.txt`, keep the default options and press **Save**. GRAVITAS computes the geoid undulation of each station with EGM2008 and writes the gravity, uncertainty, free-air and Bouguer anomalies of the 60 stations. With the default options, stations with an uncertainty of 1 mGal or more, with zero ellipsoidal height, or without adjusted gravity are left out of the file; none of the example stations is in these groups.
 
 ![Window to save the solution.](user_guide_images/12_save_solution_window.png){width=70%}
 
 ### 11.11 Check your result
 
-Choose **Tools > Compare two solutions...**. Select `gravitas_example/expected_solution.txt` as the old solution and your `example_solution.txt` as the new one, and press **Compare**. All 31 stations should be in both files, with gravity differences of 0.000 mGal and the same uncertainties (Fig. 13).
+Choose **Tools > Compare two solutions...**. Select `gravitas_example/expected_solution.txt` as the old solution and your `example_solution.txt` as the new one, and press **Compare**. All 60 stations should be in both files, with gravity differences of 0.000 mGal and the same uncertainties (Fig. 13).
 
 ![Comparison of two solutions of the example.](user_guide_images/13_compare_solutions_window.png)
 

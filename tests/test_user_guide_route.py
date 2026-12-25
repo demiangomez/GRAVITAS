@@ -52,11 +52,11 @@ def test_route(main, answers, dialog_script, tmp_path, qtbot):
         answers.give("No")
         press(lines, "cmdNew")
     lines.window().close()
-    assert len(main.project.lines) == 8 and len(main.project.stations) == 31
+    assert len(main.project.lines) == 16 and len(main.project.stations) == 60
 
-    answers.give(EXAMPLE / "station_coordinates_gnss.txt", "Update 31 stations")
+    answers.give(EXAMPLE / "station_coordinates_gnss.txt", "Update 60 stations")
     menu(main, "mnuUpdateCoordinates")
-    assert answers.last("info", "Coordinates updated").startswith("31 stations updated")
+    assert answers.last("info", "Coordinates updated").startswith("60 stations updated")
 
     menu(main, "mnuAbsoluteGravity")
     absolute = main.windows[-1].content
@@ -69,7 +69,7 @@ def test_route(main, answers, dialog_script, tmp_path, qtbot):
         control(absolute, "txtUncert").setText(uncertainty)
         press(absolute, "cmdSaveValue")
     press(absolute, "cmdSave")
-    assert "3 stations" in answers.last("info", "Saved")
+    assert "5 stations" in answers.last("info", "Saved")
     absolute.window().close()
 
     menu(main, "mnuAdjust")
@@ -77,7 +77,7 @@ def test_route(main, answers, dialog_script, tmp_path, qtbot):
     press(adjust, "cmdAdjust")
     rows = {r.station: r for r in solution_rows(adjust.result)}
     expected = read_solution(EXAMPLE / "expected_solution.txt")
-    assert len(expected) == len(rows) == 31
+    assert len(expected) == len(rows) == 60
     for e in expected:
         r = rows[e.station]
         got = f"{r.lat:.8f} {r.lon:.8f} {r.height:.3f} {r.g:.3f} {r.sigma:.3f}"
@@ -89,3 +89,27 @@ def test_route(main, answers, dialog_script, tmp_path, qtbot):
     after = [np.concatenate(line.deltas) for line in main.project.lines]
     assert all(np.array_equal(a, b, equal_nan=True) for a, b in zip(before, after))
     assert not [s for s in answers.said if s[0] == "error"]
+
+
+def test_guide_shows_the_numbers_of_the_program(saved_example):
+    """Section 11 of the user guide: network size, statistics, a priori uncertainties and LOOCV table."""
+    from pathlib import Path
+
+    from gravitas_adjust.core.adjustment import Adjustment
+    from gravitas_adjust.core.loocv import loocv
+    from gravitas_adjust.io.project import Project
+
+    guide = (Path(__file__).parent.parent / "docs" / "USER_GUIDE.md").read_text(encoding="utf-8")
+    p = Project.open(saved_example)
+    a = Adjustment(p.lines, p.stations).invert(p.ag_stations)
+    expected = [
+        f"It has {len(p.stations)} stations, {len(p.lines)} lines and {len(p.ag_stations)} AG stations",
+        f"variance of unit weight {a.sigma_0:.3f};",
+        f"chi-square test: passed ({a.dof} degrees of freedom, {a.iterations} iteration);",
+        ", ".join(f"{name} {a.apriori_sigmas[name]:.3f} mGal" for name in a.instruments),
+    ]
+    for r in loocv(p.lines, p.stations, p.ag_stations):
+        expected.append(f"| {r.station} | {r.residual:+.3f} | {2 * r.uncertainty:.3f} |".replace("-", "\u2212"))
+    for s in p.ag_stations:
+        assert f"{s.name} ({s.absolute_g:.3f} mGal)" in guide or f"({s.absolute_g:.3f} and" in guide, s.name
+    assert [text for text in expected if text not in guide] == []

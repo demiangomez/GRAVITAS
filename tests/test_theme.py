@@ -94,7 +94,7 @@ def test_large_buttons(main, saved_example):
     assert main.open_folder(saved_example)
     assert all(t.isEnabled() for t in tasks)
     assert {k: c.value.text() for k, c in main.numbers.items()} == {
-        "instruments": "3", "lines": "8", "stations": "31", "ag_stations": "3",
+        "instruments": "3", "lines": "16", "stations": "60", "ag_stations": "5",
     }
     for tag, kind in (("mnuAdjust", AdjustWindow), ("mnuGravityLine", LineWindow), ("cmdLineStats", StatisticsWindow)):
         control(main, f"task_{tag}").click()
@@ -110,8 +110,8 @@ def test_result_cards(example):
     w = example.show_window(AdjustWindow)
     assert {c.value.text() for c in w.cards.values()} == {"–"}
     press(w, "cmdAdjust")
-    assert w.cards["sigma_0"].value.text() == f"{w.result.sigma_0:.3f}" == "1.128"
-    assert w.cards["chi2"].value.text() == "Passed" and w.cards["dof"].value.text() == "68"
+    assert w.cards["sigma_0"].value.text() == f"{w.result.sigma_0:.3f}" == "0.962"
+    assert w.cards["chi2"].value.text() == "Passed" and w.cards["dof"].value.text() == "134"
     w.result.chi2_pass = False
     w.show_statistics(w.result)
     assert w.cards["chi2"].value.text() == "Not passed" and w.cards["chi2"].property("alarm") is True

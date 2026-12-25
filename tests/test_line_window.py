@@ -190,7 +190,7 @@ def test_new_line_questions(window, answers):
     assert window.line.line_name == "nd01-nd02"
     answers.give("Yes", "Yes")
     press(window, "cmdNew")
-    assert not window.line.observations and len(window.project.lines) == 8
+    assert not window.line.observations and len(window.project.lines) == 16
 
 
 def test_plots(window):

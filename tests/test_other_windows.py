@@ -131,12 +131,12 @@ def test_absolute(example, answers):
         assert reason in answers.last("warning", "Values not changed")
     w.show_values()
     press(w, "cmdRemove")
-    assert sorted(w.values) == ["nd03", "nd05"]
+    assert sorted(w.values) == ["nd03", "nd05", "nd08", "nd10"]
     w.station_list.setCurrentRow(1)
     press(w, "cmdAdd")
     press(w, "cmdSave")
     assert "no absolute gravity value or uncertainty yet" in answers.last("warning", "Saved")
-    assert {s.name for s in Project.open(example.project.folder).ag_stations} == {"nd02", "nd03", "nd05"}
+    assert {s.name for s in Project.open(example.project.folder).ag_stations} == {"nd02", "nd03", "nd05", "nd08", "nd10"}
     press(w, "cmdSelectMap")
     station = find_station(example.project.stations, "nd04")
     x, y = (float(v) for v in project(station.lat, station.lon))
@@ -192,14 +192,14 @@ def test_adjust(example, answers, dialog_script, tmp_path, qtbot):
     all_lines = w.result.gravity.copy()
     press(w, "cmdView")
     table = w.solution_window.table
-    assert table.rowCount() == 31 and table.item(0, 0).text() == "nd01"
+    assert table.rowCount() == 60 and table.item(0, 0).text() == "nd01"
     w.solution_window.sort.setCurrentIndex(1)
-    sigmas = [float(table.item(k, 5).text()) for k in range(31)]
+    sigmas = [float(table.item(k, 5).text()) for k in range(60)]
     assert sigmas == sorted(sigmas, reverse=True)
-    w.toggle_line(4)  # nd03-sy25, a branch: its stations are not tied
+    w.toggle_line(5)  # nd03-sy25, a branch: its stations are not tied
     press(w, "cmdAdjust")
-    assert "left out" in w.warnings_box.text() or len(w.result.stations) < 31
-    w.toggle_line(4)
+    assert "left out" in w.warnings_box.text() or len(w.result.stations) < 60
+    w.toggle_line(5)
     press(w, "cmdAdjust")
     assert np.array_equal(w.result.gravity, all_lines)
     qtbot.wait(50)  # the old residuals window is deleted now, and the new one must stay
@@ -209,15 +209,15 @@ def test_adjust(example, answers, dialog_script, tmp_path, qtbot):
     answers.last("error", "Adjustment not run")
     assert w.result is None
     press(w, "cmdToggle")
-    for row in range(3):
+    for row in range(5):
         w.toggle_ag(row)
     press(w, "cmdAdjust")
     answers.last("error", "Adjustment not run")
-    for row in range(3):
+    for row in range(5):
         w.toggle_ag(row)
     answers.give(tmp_path / "loocv.csv")
     press(w, "cmdLoocv")
-    assert len((tmp_path / "loocv.csv").read_text().splitlines()) == 4 and (tmp_path / "loocv.png").stat().st_size > 1e4
+    assert len((tmp_path / "loocv.csv").read_text().splitlines()) == 6 and (tmp_path / "loocv.png").stat().st_size > 1e4
 
     press(w, "cmdAdjust")
 
@@ -234,7 +234,7 @@ def test_adjust(example, answers, dialog_script, tmp_path, qtbot):
         press(d, "cmdSave")  # the geoid grid is not on this computer
         answers.last("question", "Geoid model needed")
         press(d, "pushbutton3")
-        assert (tmp_path / "solution.txt.kml").read_text().count("<Placemark>") == 31
+        assert (tmp_path / "solution.txt.kml").read_text().count("<Placemark>") == 60
         d.reject()
 
     dialog_script.append(save)
@@ -247,20 +247,20 @@ def test_compare(example, answers, tmp_path):
     answers.last("error", "Compare solutions")
     old = EXAMPLE / "expected_solution.txt"
     new = tmp_path / "new.txt"
-    new.write_text(old.read_text().replace("980129.022", "980130.022"))
+    new.write_text(old.read_text().replace("980129.021", "980130.021"))
     answers.give(old)
     press(w, "cmdBrowseOld")
     answers.give(new)
     press(w, "cmdBrowseNew")
     press(w, "cmdCompare")
     differences = {c.station: c for c in w.comparison.common}
-    assert len(differences) == 31
+    assert len(differences) == 60
     press(w, "cmdFigures")
     assert w.figures
     answers.give(tmp_path / "table.csv")
     press(w, "cmdSave")
     rows = (tmp_path / "table.csv").read_text().splitlines()
-    assert len(rows) == 32 and any("nd02" in r and "-1.0" in r for r in rows)
+    assert len(rows) == 61 and any("nd02" in r and "-1.0" in r for r in rows)
 
 
 def test_menus(example, answers, tmp_path):
@@ -274,7 +274,7 @@ def test_menus(example, answers, tmp_path):
     menu(example, "mnuExportDatabase")
     book = xlrd.open_workbook(tmp_path / "tablet.xls")
     assert book.sheet_names() == ["Sheet1", "g101", "g102", "g103"]
-    assert book.sheet_by_index(0).nrows == 32 and book.sheet_by_index(1).nrows == 71
+    assert book.sheet_by_index(0).nrows == 61 and book.sheet_by_index(1).nrows == 71
     menu(example, "mnuZeroHeight")
     assert "Every station" in answers.last("info", "No stations with zero height")
     example.project.stations[0].height = 0.0
@@ -283,7 +283,7 @@ def test_menus(example, answers, tmp_path):
     assert zipfile.ZipFile(tmp_path / "zero.kmz").read("doc.kml").count(b"<Placemark>") == 1
     answers.give(tmp_path / "lines.kml")
     menu(example, "mnuRejected")
-    assert "0 rejected and 8 good lines" in answers.last("info", "KML export")
+    assert "0 rejected and 16 good lines" in answers.last("info", "KML export")
     answers.give(tmp_path / "no_such_folder" / "x.xls")
     menu(example, "mnuExportDatabase")
     answers.last("error", "File not written")
