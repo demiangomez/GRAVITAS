@@ -26,7 +26,7 @@ Close the window, open a new one and install GRAVITAS:
 uv tool install gravitas-adjust
 ```
 
-If you already use Python (3.10 or later): `pip install gravitas-adjust`.
+If you already use Python (3.11 or later): `pip install gravitas-adjust`.
 
 ## Use
 

@@ -9,7 +9,7 @@ description = "GRAVITAS: adjustment of relative gravity lines and absolute gravi
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [{ name = "Demián D. Gómez" }, { name = "Kevin Ahlgren" }, { name = "Michael G. Bevis" }, { name = "Franco S. Sobrero" }]
 dependencies = [
     "numpy>=1.26",
