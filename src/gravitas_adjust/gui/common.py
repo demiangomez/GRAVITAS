@@ -7,7 +7,7 @@ import traceback
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtGui import QBrush, QColor, QFont
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -118,22 +118,31 @@ def button(text, tag, action, tooltip="", primary=False) -> QPushButton:
 
 
 def fill_list(widget: QListWidget, items, colours=None, backgrounds=None, current=None) -> None:
-    """Fill a list without calling its selection signal. colours and backgrounds: {row: colour}."""
+    """Fill a list without calling its selection signal. colours and backgrounds: {row: colour}.
+
+    The rows are changed in place, never removed and made again: a list is also filled while a click on it is being
+    processed, and without its rows it would move and mark another one.
+    """
+    items = list(items)
     widget.blockSignals(True)
-    widget.clear()
+    while widget.count() > len(items):
+        widget.takeItem(widget.count() - 1)
+    while widget.count() < len(items):
+        widget.addItem(QListWidgetItem())
     for row, text in enumerate(items):
-        item = QListWidgetItem(text)
-        if colours and row in colours:
-            item.setForeground(QColor(colours[row]))
-            font = item.font()
+        item = widget.item(row)
+        colour, background = (colours or {}).get(row), (backgrounds or {}).get(row)
+        item.setText(text)
+        font = QFont()
+        if colour:
             font.setBold(True)
-            item.setFont(font)
-        if backgrounds and row in backgrounds:
-            item.setBackground(QColor(backgrounds[row]))
-            item.setForeground(QColor(theme.TEXT))
-        widget.addItem(item)
-    if current is not None and 0 <= current < widget.count():
-        widget.setCurrentRow(current)
+        item.setData(Qt.ItemDataRole.FontRole, font if colour else None)
+        item.setData(Qt.ItemDataRole.BackgroundRole, QBrush(QColor(background)) if background else None)
+        ink = theme.TEXT if background else colour
+        item.setData(Qt.ItemDataRole.ForegroundRole, QBrush(QColor(ink)) if ink else None)
+    row = current if current is not None and 0 <= current < widget.count() else -1
+    if row != widget.currentRow() or row < 0:
+        widget.setCurrentRow(row)
     widget.blockSignals(False)
 
 
