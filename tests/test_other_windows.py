@@ -9,6 +9,7 @@ import xlrd
 from conftest import EXAMPLE, control, menu, press
 
 from gravitas_adjust.core.station import find_station
+from gravitas_adjust.gui import common
 from gravitas_adjust.gui.absolute import AbsoluteWindow
 from gravitas_adjust.gui.adjust import AdjustWindow
 from gravitas_adjust.gui.compare import CompareWindow
@@ -459,3 +460,41 @@ def test_long_name_of_gravimeter(example, answers, tmp_path):
     answers.give(tmp_path / "a.xls")
     menu(example, "mnuExportDatabase")
     assert "at most 31" in answers.last("error") and not (tmp_path / "a.xls").exists()
+
+
+def test_ag_station_deleted_before_it_is_saved(example, answers):
+    """A station added as AG and then deleted from the project, before Save: an error stopped the save."""
+    from gravitas_adjust.core.station import Station
+
+    project = example.project
+    project.stations.append(Station("zz01", 40.0, -83.0, 100.0))
+    w = example.show_window(AbsoluteWindow)
+    w.station_list.setCurrentRow(sorted(s.name for s in project.stations).index("zz01"))
+    press(w, "cmdAdd")
+    w.gravity.setText("980000")
+    w.uncertainty.setText("0.002")
+    press(w, "cmdSaveValue")
+    project.stations = [s for s in project.stations if s.name != "zz01"]
+    press(w, "cmdSave")
+    assert answers.last("notice", "Saved")
+    assert answers.said[-2][1] == "Stations no longer in the project" and "zz01" in answers.said[-2][2]
+    assert "zz01" not in w.values and len(project.ag_stations) == 5 and not w.unsaved()
+
+
+def test_clicks_wait_while_a_window_is_made(example, monkeypatch):
+    """A click in the middle of the opening of a window waits; and a closed program opens nothing."""
+    from PySide6.QtCore import QEventLoop
+    from PySide6.QtWidgets import QApplication
+
+    asked = []
+    monkeypatch.setattr(QApplication, "processEvents", lambda *flags: asked.append(flags))
+    with common.busy():
+        pass
+    monkeypatch.undo()
+    assert asked == [(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents,)]
+    window = example.show_window(AbsoluteWindow).window()
+    example.close()
+    assert example.finished and not example.windows
+    menu(example, "mnuCompareSolutions")
+    assert not example.windows and example.show_window(AbsoluteWindow) is None
+    example._closed(window)  # late: the numbers of the main window may not exist any more

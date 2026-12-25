@@ -235,6 +235,17 @@ class AbsoluteWindow(QWidget):
     def save(self) -> bool:
         if self.pending() and not self.save_value():
             return False  # typed values that were never accepted are not lost without a word
+        known = {s.name for s in self.project.stations + self.project.ag_stations}
+        gone = [name for name in self.values if name not in known]
+        if gone:
+            self.values = {name: value for name, value in self.values.items() if name in known}
+            self.fill()
+            self.redraw(self.selected_ag())
+            dialogs.warning(
+                self, "Stations no longer in the project",
+                f"These stations were deleted from the project after they were added here: {', '.join(gone)}. They were "
+                "taken off the list; the others are saved now.",
+            )
         previous = [(s, s.absolute_g, s.uncertainty) for s in self.project.stations + self.project.ag_stations]
         previous_list = self.project.ag_stations
         order = [s.name for s in previous_list if s.name in self.values]

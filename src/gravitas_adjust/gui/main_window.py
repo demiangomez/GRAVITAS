@@ -110,6 +110,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("GRAVITAS")
         self.project: Project | None = None
+        self.finished = False  # closed: it opens nothing more
         self.windows: list[ToolWindow] = []
         self.figures: list[PlotWindow] = []
         self.lock: QLockFile | None = None
@@ -302,7 +303,8 @@ class MainWindow(QMainWindow):
         item.setMenuRole(QAction.MenuRole.NoRole)  # macOS must not move it to another menu
 
         def chosen(checked=False):
-            if background.running():  # the menu bar of macOS does not go through the filter of the clicks
+            # the menu bar of macOS does not go through the filter of the clicks
+            if background.running() or self.finished:
                 return
             log.write("menu", text, tag)
             action()
@@ -320,6 +322,9 @@ class MainWindow(QMainWindow):
                 return window.content
         with busy():
             window = ToolWindow(kind(self), self._closed)
+        if self.finished:  # closed while the window was made
+            window.deleteLater()
+            return None
         log.write("opened", window.content.title)
         self.windows.append(window)
         window.show()
@@ -331,7 +336,8 @@ class MainWindow(QMainWindow):
         log.write("closed", window.content.title)
         if window in self.windows:
             self.windows.remove(window)
-        self.show_numbers()
+        if not self.finished:
+            self.show_numbers()
         self.keep_drafts()
 
     def keep_drafts(self):
@@ -366,6 +372,7 @@ class MainWindow(QMainWindow):
         if not self.windows_can_close():
             event.ignore()
             return
+        self.finished = True
         self.close_project_windows()
         self.leave_project()
         super().closeEvent(event)
