@@ -1,0 +1,41 @@
+name: robot
+# by hand only: the robot of the windows with several seeds, to look for a failure that is seldom seen
+on:
+  workflow_dispatch:
+    inputs:
+      actions: {description: Actions of each robot, default: "6000"}
+      python: {description: Python, default: "3.11"}
+      os: {description: Computer, default: windows-latest}
+      seeds: {description: Seeds (a list of JSON), default: "[15, 16, 17, 18]"}
+jobs:
+  robot:
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: ${{ fromJSON(inputs.seeds) }}
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 60
+    env:
+      QT_QPA_PLATFORM: offscreen
+      ROBOT_INSTALLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Libraries of Qt
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1
+      - name: Robot
+        shell: bash
+        run: |
+          uv build --wheel -q
+          uv venv -q --python ${{ inputs.python }} clean
+          uv pip install -q --python clean "$(ls dist/*.whl)[test]"
+          uv pip list --python clean | grep -i "pyside\|shiboken\|matplotlib\|numpy"
+          uv run --no-project --python clean python -u -W ignore tools/robot_of_the_windows.py robot_output --actions ${{ inputs.actions }} --seed ${{ matrix.seed }} --slow 4
+      - name: Findings
+        if: failure()
+        shell: bash
+        run: |
+          cat robot_output/findings.txt robot_output/stuck.txt 2>&1 | head -300 || true
+          tail -15 robot_output/robot.log || true
+          tail -120 "$(ls -t robot_output/work/user/logs/* | head -1)" || true

@@ -55,4 +55,7 @@ jobs:
       - name: Findings of the robot
         if: failure()
         shell: bash
-        run: cat robot_output/findings.txt robot_output/stuck.txt 2>&1 | head -300 || true
+        run: |
+          cat robot_output/findings.txt robot_output/stuck.txt 2>&1 | head -300 || true
+          tail -15 robot_output/robot.log || true
+          tail -120 "$(ls -t robot_output/work/user/logs/* | head -1)" || true
