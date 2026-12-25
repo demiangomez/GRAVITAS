@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gravitas-adjust"
+version = "2.0.0.dev1"
+description = "GRAVITAS: adjustment of relative gravity lines and absolute gravity stations into a gravity network"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Demián D. Gómez" }, { name = "Kevin Ahlgren" }, { name = "Michael G. Bevis" }, { name = "Franco S. Sobrero" }]
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "openpyxl>=3.1",
+    "matplotlib>=3.8",
+    "PySide6-Essentials>=6.8",
+]
+
+[project.optional-dependencies]
+matlab = ["mat-io>=1.0.2"]
+test = ["pytest>=8", "mat-io>=1.0.2"]
+
+[project.scripts]
+gravitas = "gravitas_adjust.app:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gravitas_adjust"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
