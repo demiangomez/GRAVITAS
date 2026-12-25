@@ -11,7 +11,7 @@ import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .adjustment import Adjustment
+from .adjustment import Adjustment, check_values
 from .errors import GravitasError
 
 
@@ -78,6 +78,7 @@ def loocv(lines, stations, ag_stations, tested=None, fold_changes=(), progress=N
             "single independent check."
         )
 
+    check_values(ag_stations)  # no fold can be computed without them
     base = Adjustment(lines, stations)
     results = []
     for k, name in enumerate(tested, start=1):

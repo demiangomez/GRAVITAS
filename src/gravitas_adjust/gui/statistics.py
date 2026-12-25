@@ -16,10 +16,9 @@ from PySide6.QtWidgets import (
 )
 
 from ..core.adjustment import Network
-from ..core.errors import GravitasError
 from .adjust import without_closure
 from . import theme
-from .common import OFF, busy, button, dialogs, fill_list
+from .common import OFF, button, dialogs, fill_list, save_line
 from .line_window import line_draft
 from .map_view import NORMAL, SELECTED, WRONG, MapView
 from .plots import PlotWindow, draw_line_information, network_figure
@@ -207,13 +206,11 @@ class StatisticsWindow(QWidget):
     def save(self):
         """Write the lines that changed; the others are not touched."""
         saved = []
-        try:
-            with busy():
-                for row in sorted(self.changed):
-                    self.project.save_line(self.lines[row].deep_copy())
-                    saved.append(row)
-        except GravitasError as problem:
-            dialogs.error(self, "Lines not saved", problem.message)
+        for row in sorted(self.changed):
+            line = self.lines[row].deep_copy()
+            if save_line(self, self.project, line):
+                self.lines[row].version = line.version
+                saved.append(row)
         self.changed -= set(saved)
         self.window().statusBar().showMessage(f"{len(saved)} changed line(s) saved.", 8000)
 

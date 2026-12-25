@@ -16,13 +16,41 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from ..core.coordinates import great_circle
 from ..core.distance import geodesic_distance
 from ..core.errors import GravitasError
 from ..core.station import Station, find_station
+from ..io.ppp import read_ppp
 from . import background, theme
 from .common import MARK, button, dialogs, fill_list, number, save_first
 
 NEAR_KM = 80
+FAR = 2000.0  # m, the limit of the update from a text file (core.coordinates)
+ONE_YEAR = 1.0  # between the epochs of two stations: they were measured in different campaigns
+MOST = 12  # rows shown in a message
+
+
+def known(station) -> bool:
+    """A new station is at latitude and longitude zero until somebody gives its coordinates."""
+    return (station.lat, station.lon) != (0, 0)
+
+
+def shift(station, result) -> float:
+    return great_circle(station.lat, station.lon, result.lat, result.lon)
+
+
+def shift_text(station, result) -> str:
+    if not known(station):
+        return f"Station {station.name} had no coordinates."
+    heights = f"{station.height:.3f} to {result.height:.3f} m"
+    text = f"Station {station.name} moves {shift(station, result):.1f} m, height {heights}."
+    return f"ATTENTION: {text}" if shift(station, result) > FAR else text
+
+
+def result_station(result) -> Station:
+    made = Station.from_coordinates("", result.lat, result.lon, result.height)
+    made.frame, made.epoch = result.frame, round(result.year, 4)
+    return made
 
 
 class StationsDialog(QDialog):
@@ -64,8 +92,9 @@ class StationsDialog(QDialog):
         grid.addWidget(button(">>", "cmdLLA2XYZ", self.from_ellipsoidal, "Compute X, Y, Z"), 3, 1)
         grid.addWidget(button("<<", "cmdXYZ2LLA", self.from_xyz, "Compute latitude, longitude, height"), 5, 1)
         grid.addWidget(
-            button("Load a CSRS-PPP result file...", "cmdPPP", self.load_ppp,
-                   "Take the coordinates of the selected station from the .sum file of the CSRS-PPP online service"),
+            button("Load CSRS-PPP results...", "cmdPPP", self.load_ppp,
+                   "Take the coordinates from the .zip or .sum files of the CSRS-PPP online service: one file for the "
+                   "selected station, or several files, each one for the station with its name"),
             6, 0, 1, 3,
         )
         delete = button("Delete current Benchmark...", "cmdDeleteBenckmark", self.delete)
@@ -185,25 +214,108 @@ class StationsDialog(QDialog):
         self.show_station()
 
     def load_ppp(self):
-        from ..io.ppp import read_ppp_summary
-
+        """One result: for the selected station. Several: each one for the station with its name."""
         if not self._selected():
             return
-        path = dialogs.open_file(self, "Choose the CSRS-PPP result file", "CSRS-PPP result (*.sum);;All files (*)")
-        if not path:
+        paths = dialogs.open_files(
+            self, "Choose the CSRS-PPP results", "CSRS-PPP results (*.zip *.sum *.ZIP *.SUM);;All files (*)"
+        )
+        if not paths:
             return
+
+        def read(progress):
+            results, problems = [], []
+            for k, path in enumerate(paths):
+                progress(k, len(paths), f"Reading {k + 1} of {len(paths)} results...")
+                try:
+                    results += read_ppp(path)
+                except GravitasError as problem:
+                    problems.append(problem.message)
+            return results, problems
+
         try:
-            result = read_ppp_summary(path)
-        except GravitasError as problem:
-            dialogs.error(self, "Coordinates not changed", problem.message)
+            results, problems = background.run(self, "CSRS-PPP", "Reading the results...", read, can_cancel=True)
+        except background.Cancelled:
             return
+        if not results:
+            dialogs.error(self, "Coordinates not changed", "\n\n".join(problems[:5]))
+        elif len(results) == 1 and not problems:
+            self.use_result(results[0])
+        else:
+            self.use_results(results, problems)
+
+    def use_result(self, result):
+        s = self.station()
+        text = f"{result.describe()}\n\n{shift_text(s, result)}"
+        other = next((k for n in result.names if (k := find_station(self.stations, n)) is not None), None)
+        if other is not None and other is not s:
+            text += f"\nATTENTION: the names in the file are those of station {other.name}, not of {s.name}."
         answer = dialogs.question(
-            self, "Coordinates from CSRS-PPP",
-            f"{result.describe()}\n\nUse these coordinates for station {self.name()}?",
+            self, "Coordinates from CSRS-PPP", f"{text}\n\nUse these coordinates for station {s.name}?",
             ["Use them", "Cancel"], "Cancel",
         )
         if answer == "Use them":
-            self._update(Station.from_coordinates("", result.lat, result.lon, result.height))
+            self._update(result_station(result))
+            self.tell_frames()
+
+    def use_results(self, results, problems):
+        chosen, left = {}, [f"Not read: {text}" for text in problems]
+        for result in results:
+            found = {k.name: k for n in result.names if (k := find_station(self.stations, n)) is not None}
+            if len(found) != 1:
+                why = "is of no station of this project" if not found else f"could be of {' or '.join(found)}"
+                left.append(f"{result.file_name} (marker {result.marker or 'not given'}) {why}.")
+            else:
+                chosen.setdefault(*found, []).append(result)
+        for name in [n for n, several in chosen.items() if len(several) > 1]:
+            files = ", ".join(r.file_name for r in chosen.pop(name))
+            left.append(f"Station {name} has more than one result ({files}). Load the one to use by itself.")
+        for name in list(chosen):
+            (result,) = chosen[name]
+            s = find_station(self.stations, name)
+            if known(s) and shift(s, result) > FAR:
+                del chosen[name]
+                left.append(f"{result.file_name}: {shift_text(s, result)} Load it by itself if it is right.")
+        rows = [
+            f"{name}: {r.file_name}, {r.frame}, {r.year:.2f}. {shift_text(find_station(self.stations, name), r)}"
+            for name, (r,) in sorted(chosen.items())
+        ]
+        text = "\n".join(rows[:MOST] + ([f"... and {len(rows) - MOST} more."] if len(rows) > MOST else []))
+        others = "\n".join(left[:MOST] + ([f"... and {len(left) - MOST} more."] if len(left) > MOST else []))
+        if not chosen:
+            dialogs.error(self, "Coordinates not changed", f"No result can be used.\n\n{others}")
+            return
+        accept = f"Use {len(chosen)} result{'s' if len(chosen) != 1 else ''}"
+        answer = dialogs.question(
+            self, "Coordinates from CSRS-PPP",
+            f"{text}\n\n" + (f"NOT USED:\n{others}\n\n" if left else "")
+            + "The names were taken from the marker and the name of each file. The project changes when you press Save and "
+            "Exit.",
+            [accept, "Cancel"], "Cancel",
+        )
+        if answer != accept:
+            return
+        for name, (result,) in chosen.items():
+            s = find_station(self.stations, name)
+            s.update_coordinates(result_station(result))
+            self.modified[name] = s
+        self.fill(self.name())
+        self.tell_frames()
+
+    def tell_frames(self):
+        """Notice when the coordinates of CSRS-PPP in this project are not in one frame, or are of different years."""
+        dated = [s for s in self.stations if s.frame and s.epoch is not None]
+        frames = {f: [s.name for s in dated if s.frame == f] for f in sorted({s.frame for s in dated})}
+        years = [s.epoch for s in dated]
+        if len(frames) > 1 or (years and max(years) - min(years) > ONE_YEAR):
+            groups = "; ".join(f"{f}: {len(names)} ({', '.join(names[:4])}{', ...' if len(names) > 4 else ''})"
+                               for f, names in frames.items())
+            dialogs.tell(
+                self, "Coordinates in different frames or epochs",
+                f"Stations with coordinates of CSRS-PPP: {groups}. Epochs {min(years):.2f} to {max(years):.2f}. Use the "
+                "same frame for all of them if you can: a difference of 1 cm in the height is 0.003 mGal in the gravity.",
+                careful=True,
+            )
 
     # -------------------------------------------------------- new and deleted
     def create_station(self):

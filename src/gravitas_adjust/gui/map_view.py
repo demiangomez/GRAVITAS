@@ -14,7 +14,7 @@ from matplotlib.collections import LineCollection
 from matplotlib.colors import ListedColormap, Normalize
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from ..io.topography import CLASS_COLOURS, CLASS_LIMITS, shaded_image, topography
@@ -26,9 +26,10 @@ SELECTED, WRONG, SWITCHED_OFF = theme.SELECTED, theme.LARGE_LINE, theme.OFF
 POSITIVE, NEGATIVE = theme.SCARLET, theme.NEGATIVE
 NO_RELIEF = (
     "The map is drawn without relief, because no elevation data could be read for this area: GRAVITAS could not download "
-    "them from NOAA (no internet connection?) and there is no saved copy for this area on this computer. Connect to the "
-    "internet and open the window again: the relief is downloaded once and then kept on this computer."
+    "them from NOAA (no internet connection?) and there is no saved copy for this area on this computer. GRAVITAS "
+    "tries again every minute while the window is open; the relief is downloaded once and then kept on this computer."
 )
+RELIEF_AGAIN = 60_000  # ms
 _STEPS = (0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5, 10, 20, 30, 60)
 
 
@@ -132,8 +133,9 @@ class MapView(QWidget):
         self._ticks()
 
     def _ticks(self):
-        lon_limits = [math.degrees(v) for v in self.ax.get_xlim()]
-        lat_limits = [math.degrees(2 * math.atan(math.exp(v)) - math.pi / 2) for v in self.ax.get_ylim()]
+        lon_limits = [min(max(math.degrees(v), -360), 360) for v in self.ax.get_xlim()]
+        # far from the Earth (a map made very small with the mouse) the latitude is that of a pole
+        lat_limits = [math.degrees(2 * math.atan(math.exp(min(max(v, -20), 20))) - math.pi / 2) for v in self.ax.get_ylim()]
         lon, lon_labels = degree_ticks(lon_limits, "lon", 5)
         lat, lat_labels = degree_ticks(lat_limits, "lat", 6)
         self.ax.set_xticks(project(np.zeros(len(lon)), lon)[0], lon_labels)
@@ -157,7 +159,9 @@ class MapView(QWidget):
         if elevation is None:
             if not MapView.no_relief_told and os.environ.get("GRAVITAS_NO_DOWNLOAD") != "1":
                 MapView.no_relief_told = True
-                dialogs.info(self.window(), "No relief on the map", NO_RELIEF)
+                dialogs.tell(self, "No relief on the map", NO_RELIEF, careful=True)
+            if os.environ.get("GRAVITAS_NO_DOWNLOAD") != "1":  # the internet may be back while the window is open
+                QTimer.singleShot(RELIEF_AGAIN, self, self._load_relief)
             return
         image = shaded_image(elevation, lon, lat)
         # rows at equal steps of the projected latitude

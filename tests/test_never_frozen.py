@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 
 import pytest
-from conftest import control, press
+from conftest import control, menu, press
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QProgressDialog
@@ -87,6 +87,26 @@ def test_cancel(qtbot):
     assert 10 < count < 200 and len(steps) == count  # the work really stopped
 
 
+def test_cancel_of_work_that_waits_for_a_disk(qtbot, monkeypatch):
+    """A file of the cloud or a server that does not answer cannot hold the window."""
+    monkeypatch.setattr(background, "PATIENCE", 0.2)
+    ended = []
+
+    def work(progress):
+        time.sleep(2.5)
+        progress()
+        ended.append(1)
+
+    later(600, lambda: progress_window().canceled.emit())
+    start = time.perf_counter()
+    with pytest.raises(background.Cancelled):
+        background.run(None, "Work", "Working...", work, can_cancel=True)
+    assert time.perf_counter() - start < 1.5 and progress_window() is None
+    assert background.run(None, "Work", "Working...", lambda progress: 7) == 7
+    time.sleep(2)
+    assert not ended  # and later it did not go on
+
+
 def test_escape_does_not_stop_work_without_cancel(qtbot):
     later(600, lambda: QTest.keyClick(progress_window(), Qt.Key.Key_Escape))
     assert background.run(None, "Work", "Working...", lambda progress: time.sleep(1) or 5) == 5
@@ -116,6 +136,34 @@ def test_double_click_runs_once_and_window_stays(example, monkeypatch, heart):
     QTest.qWait(200)
     assert len(runs) == 1 and w.result is not None and w.window().isVisible() and example.isVisible()
     assert heart() < 0.6
+
+
+def test_message_during_the_work_can_be_answered(main):
+    """A message that nobody expected, while something runs: without its answer the program would stay stuck."""
+    from PySide6.QtWidgets import QMessageBox
+
+    answered = []
+
+    def message():
+        box = QMessageBox(QMessageBox.Icon.Critical, "Error", "x", QMessageBox.StandardButton.Ok, main)
+        later(50, lambda: QTest.mouseClick(box.button(QMessageBox.StandardButton.Ok), Qt.MouseButton.LeftButton))
+        # so that the failure does not stop the tests (close would be ignored); the timer goes away with the message
+        QTimer(box, singleShot=True, interval=3000, timeout=lambda: box.done(0)).start()
+        start = time.perf_counter()
+        box.exec()
+        answered.append(time.perf_counter() - start)
+
+    later(100, message)
+    background.run(main, "Work", "Working...", lambda progress: time.sleep(1))
+    assert answered[0] < 1
+
+
+def test_menu_during_the_work_does_nothing(main):
+    later(100, lambda: menu(main, "mnuCompareSolutions"))
+    background.run(main, "Work", "Working...", lambda progress: time.sleep(0.3))
+    assert not main.windows
+    menu(main, "mnuCompareSolutions")
+    assert len(main.windows) == 1
 
 
 def test_loocv_cancelled(example, answers, monkeypatch):

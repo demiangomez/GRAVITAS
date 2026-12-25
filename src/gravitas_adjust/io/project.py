@@ -13,6 +13,7 @@ Projects of the MATLAB version (.mat) are imported into a new folder and are nev
 
 from __future__ import annotations
 
+import itertools
 import json
 import math
 import shutil
@@ -28,6 +29,7 @@ from ..core.station import Station, find_station
 from .safe_files import backup_path, finish_pending, restore, write_files
 
 VERSION = 1
+_versions = itertools.count(1)  # one for each time that a line is read or saved
 STATION_FIELDS = ("name", "lat", "lon", "height", "offset", "x", "y", "z", "absolute_g", "uncertainty")
 
 
@@ -51,14 +53,18 @@ def _number(value) -> float:
 
 
 def _station_record(station: Station) -> dict:
-    return {name: getattr(station, name) for name in STATION_FIELDS}
+    record = {name: getattr(station, name) for name in STATION_FIELDS}
+    return record | ({"frame": station.frame, "epoch": station.epoch} if station.frame else {})
 
 
 def _station(record: dict) -> Station:
     optional = ("absolute_g", "uncertainty")
     values = {k: _number(record[k]) for k in STATION_FIELDS if k != "name" and k not in optional}
     values |= {k: None if record.get(k) is None else float(record[k]) for k in optional}
-    return Station(name=record["name"], **values)
+    epoch = record.get("epoch")
+    return Station(
+        name=record["name"], **values, frame=str(record.get("frame", "")), epoch=None if epoch is None else float(epoch)
+    )
 
 
 # ----------------------------------------------------------------------- lines
@@ -118,6 +124,7 @@ def line_from_dict(content: dict, file_name: str) -> GravityLine:
     line = GravityLine()
     stations = [_station(r) for r in content["stations"]]
     line.file_name = file_name
+    line.version = next(_versions)
     line.line_name, line.comments = content["line_name"], content["comments"]
     line.stations = stations[: content["station_count"]]
     line.start_station = None if content["start"] is None else stations[content["start"]]
@@ -347,8 +354,23 @@ class Project:
     def line_path(self, line: GravityLine) -> Path:
         return self.folder / "lines" / f"{line.file_name or line.suggested_file_name()}.json"
 
-    def save_line(self, line: GravityLine) -> Path:
-        """Save a line; it keeps its file name, also when its stations or times changed."""
+    def save_line(self, line: GravityLine, overwrite=False) -> Path:
+        """Save a line; it keeps its file name, also when its stations or times changed.
+
+        Two windows can have the same line open. The changes that the other one saved are lost only with overwrite, and
+        the coordinates that were updated meanwhile are always kept.
+        """
+        saved = next((other for other in self.lines if line.file_name and other.file_name == line.file_name), None)
+        if saved is not None and saved.version != line.version and not overwrite:
+            raise GravitasError(
+                "changedElsewhere",
+                f"Line {line.line_name} was changed and saved in another window after it was opened in this one.",
+            )
+        newest = self.stations if saved is None else saved.stations
+        for station in list(line.stations):
+            new = find_station(newest, station.name)
+            if new is not None and (new.x, new.y, new.z) != (station.x, station.y, station.z):
+                line.replace_station(station.name, new, self.instruments)
         line.compute_deltas()
         previous = line.file_name
         line.file_name = line.file_name or line.suggested_file_name()
@@ -357,6 +379,7 @@ class Project:
         except GravitasError:
             line.file_name = previous
             raise
+        line.version = next(_versions)
         for k, other in enumerate(self.lines):
             if other.file_name == line.file_name:
                 self.lines[k] = line

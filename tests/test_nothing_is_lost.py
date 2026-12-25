@@ -203,11 +203,12 @@ def kill(process):
     process.wait()
 
 
-def test_killed_program_gives_the_work_back(main, answers, saved_example, tmp_path):
+def test_killed_program_gives_the_work_back(main, answers, saved_example, tmp_path, request):
     folder = tmp_path / "project"
     shutil.copytree(saved_example, folder)
     before = contents(folder)
     process = subprocess.Popen([sys.executable, "-c", SESSION, str(folder)], stdout=subprocess.PIPE, text=True)
+    request.addfinalizer(process.kill)  # also when the test fails: it does not stay running
     while process.stdout.readline().strip() != "READY":
         assert process.poll() is None
     assert not main.open_folder(folder)  # it is open in the other program
@@ -504,3 +505,79 @@ def test_drafts_are_written_by_the_timer(example, answers, qtbot):
     time.sleep(0.1)
     qtbot.wait(200)
     assert (folder / f"line_{LINE}.json").stat().st_mtime_ns == first  # the same work is not written again
+
+
+# --------------------------------------------------------------- the same line in two windows
+def two_windows(example):
+    from gravitas_adjust.gui.statistics import StatisticsWindow
+
+    lines, statistics = example.show_window(LineWindow), example.show_window(StatisticsWindow)
+    lines.set_line(example.project.lines[0].deep_copy(), True)
+    lines.comments.setPlainText("written in the window of the line")
+    line = statistics.lines[0].deep_copy()
+    line.status[0, 1] = False
+    statistics.lines[0] = line
+    statistics.changed.add(0)
+    return lines, statistics
+
+
+def test_line_changed_in_two_windows(example, answers):
+    lines, statistics = two_windows(example)
+    assert lines._write()
+    answers.give("Cancel")
+    statistics.save()
+    assert "changed and saved in another window" in answers.last("question", "Line changed in another window")
+    assert Project.open(example.project.folder).lines[0].comments.startswith("written") and statistics.changed == {0}
+    answers.give("Save this one")
+    statistics.save()
+    again = Project.open(example.project.folder).lines[0]
+    assert again.comments == "" and not again.status[0, 1] and not statistics.changed
+    statistics.changed.add(0)
+    statistics.save()  # the same window again: no question
+    assert not statistics.changed and len([s for s in answers.said if s[0] == "question"]) == 2
+
+
+def test_coordinates_updated_while_a_line_is_open(example, answers):
+    lines, _ = two_windows(example)
+    new = lines.line.stations[0].copy()
+    new.update_coordinates(type(new).from_coordinates("", new.lat, new.lon, new.height + 2))
+    example.project.update_stations([new])
+    assert lines._write()  # no question: the window did not lose anything
+    project = Project.open(example.project.folder)
+    stations = [*project.stations, *(s for line in project.lines for s in line.stations)]
+    heights = {round(s.height, 6) for s in stations if s.name == new.name}
+    assert heights == {round(new.height, 6)} and project.lines[0].comments.startswith("written")
+
+
+def test_gravimeters_change_while_a_line_is_open(example, answers):
+    import numpy as np
+    from gravitas_adjust.gui.instruments import InstrumentsWindow
+
+    lines, instruments = example.show_window(LineWindow), example.show_window(InstrumentsWindow)
+    answers.give("g200")
+    instruments.create()
+    assert "g200" in lines.names and lines.instrument_list.count() == 4
+    example.project.instruments["g200"] = np.arange(80) * 100.0
+    line = example.project.lines[0].deep_copy()
+    for o in line.observations:
+        o.instrument = "g200"
+    line.instruments = ["g200"]
+    lines.line = line
+    instruments.delete()
+    assert "open in the window" in answers.last("error", "Gravimeter in use")
+    lines.line = type(line)()
+    answers.give("Remove")
+    instruments.delete()
+    assert "g200" not in lines.names and lines.instrument_list.count() == 3
+
+
+def test_adjustment_says_that_the_project_changed(example, answers):
+    from gravitas_adjust.gui.adjust import AdjustWindow
+
+    w = example.show_window(AdjustWindow)
+    w.adjust()
+    assert not [s for s in answers.said if s[1] == "The project changed"]
+    line = example.project.lines[0].deep_copy()
+    example.project.save_line(line)
+    w.adjust()
+    assert [s[0] for s in answers.said if s[1] == "The project changed"] == ["notice"]

@@ -59,6 +59,7 @@ class GravityLine:
         self.status = np.zeros((0, 0), dtype=bool)
         self.design: list[np.ndarray] = []
         self.comments = ""
+        self.version = 0  # of the saved line that this one comes from; the project gives it, and the copies keep it
 
     def copy(self) -> "GravityLine":
         """Copy of the line that shares stations and observations with the original (as a MATLAB value class)."""

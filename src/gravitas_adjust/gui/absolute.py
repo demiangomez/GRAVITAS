@@ -267,5 +267,5 @@ class AbsoluteWindow(QWidget):
                 f"{', '.join(missing)}",
             )
         else:
-            dialogs.info(self, "Saved", text)
+            dialogs.tell(self, "Saved", text)
         return True

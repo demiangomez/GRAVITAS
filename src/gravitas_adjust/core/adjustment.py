@@ -75,6 +75,20 @@ class Network:
         return [name for part, names in groups.items() if part not in tied for name in names]
 
 
+def check_values(constraints) -> None:
+    """Every AG station needs a value and an uncertainty."""
+    def bad(value):
+        return value is None or math.isnan(value)
+
+    missing = [c.name for c in constraints if bad(c.absolute_g) or bad(c.uncertainty) or c.uncertainty <= 0]
+    if missing:
+        raise GravitasError(
+            "missingAG",
+            f"Absolute gravity value or uncertainty missing for: {', '.join(missing)}. Enter them in the absolute "
+            "gravity window before adjusting.",
+        )
+
+
 class Adjustment:
     """Design of the network from its lines; invert() returns a new object with the results."""
 
@@ -191,21 +205,7 @@ class Adjustment:
 
     def _check(self, constraints) -> None:
         """Stop with a message that says what to correct, or add a warning."""
-        missing = [
-            c.name
-            for c in constraints
-            if c.absolute_g is None
-            or math.isnan(c.absolute_g)
-            or c.uncertainty is None
-            or math.isnan(c.uncertainty)
-            or c.uncertainty <= 0
-        ]
-        if missing:
-            raise GravitasError(
-                "missingAG",
-                f"Absolute gravity value or uncertainty missing for: {', '.join(missing)}. Enter them in the absolute "
-                "gravity window before adjusting.",
-            )
+        check_values(constraints)
         if not constraints:
             raise GravitasError(
                 "noAG",

@@ -108,6 +108,7 @@ class AdjustWindow(QWidget):
         self.main, self.project = main, main.project
         # what the window shows is what the project had when it was opened, as in MATLAB
         self.lines = list(self.project.lines)
+        self.opened_with = self.project_now()
         self.stations = list(self.project.stations)
         self.ag_stations = sorted((s.copy() for s in self.project.ag_stations), key=lambda s: s.name)
         self.ag_active = {s.name for s in self.ag_stations}
@@ -244,6 +245,14 @@ class AdjustWindow(QWidget):
         order = {s.name: k for k, s in enumerate(self.project.ag_stations)}
         return sorted(self.ag_stations, key=lambda s: order.get(s.name, len(order)))
 
+    def project_now(self):
+        """What the adjustment uses of the project, to know whether another window changed it."""
+        p = self.project
+        return (
+            [(line.file_name, line.version) for line in p.lines],
+            [(s.name, s.x, s.y, s.z, s.absolute_g, s.uncertainty) for s in p.stations],
+        )
+
     def solve(self):
         lines = self.active_lines()
         if self.design is None or [id(v) for v in self.design[0]] != [id(v) for v in lines]:
@@ -252,6 +261,13 @@ class AdjustWindow(QWidget):
 
     def adjust(self):
         self.result = None  # View and Output only after a successful adjustment
+        if self.opened_with != self.project_now():
+            dialogs.tell(
+                self, "The project changed",
+                "Lines, stations or absolute gravity values were changed after this window was opened, and it still uses "
+                "the ones it had then. Close it and open it again to adjust with the changes.",
+                careful=True,
+            )
         try:
             result = background.run(self, "Adjustment", "Adjusting the network...", lambda progress: self.solve())
         except GravitasError as problem:
@@ -532,11 +548,11 @@ class SaveDialog(QDialog):
                 "Nothing was written.",
             )
             return
-        dialogs.info(
+        self.accept()
+        dialogs.tell(
             self, "Output saved",
             f"The adjusted gravity of {len(kept)} stations was written to {path}. Left out by the options: {removed}.",
         )
-        self.accept()
 
     def save_kml(self):
         path = self.path.text().strip()
@@ -548,4 +564,4 @@ class SaveDialog(QDialog):
         except OSError as problem:
             dialogs.error(self, "KML not saved", f"The file {path}.kml cannot be written: {problem.strerror}.")
             return
-        dialogs.info(self, "KML saved", f"The stations were written to {path}.kml.")
+        dialogs.tell(self, "KML saved", f"The stations were written to {path}.kml.")

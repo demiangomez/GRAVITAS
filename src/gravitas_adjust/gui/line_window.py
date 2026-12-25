@@ -42,7 +42,7 @@ from ..core.station import find_station
 from ..io.line_file import Workbook, read_line_file, tablet_line_table
 from ..io.project import line_to_dict
 from . import theme
-from .common import MARK, busy, button, dialogs, fill_list, number
+from .common import MARK, busy, button, dialogs, fill_list, number, save_line
 from .plots import PlotWindow, plot_comparison, plot_deltas, plot_line_time, plot_raw
 from .stations import StationsDialog
 from .tablet import TabletDialog, tablet_lines
@@ -245,6 +245,17 @@ class LineWindow(QWidget):
     def calibration(self):
         return self.project.instruments[self.instrument()]
 
+    def instruments_changed(self):
+        """A gravimeter was added or removed in its window."""
+        name, names = self.instrument(), sorted(self.project.instruments)
+        if names != self.names:
+            self.names = names
+            fill_list(self.instrument_list, names, current=names.index(name) if name in names else None)
+            self.refresh(self.table.currentRow() if name in names else -1)
+
+    def lines_open(self) -> list[GravityLine]:
+        return [self.line, *self.in_memory.values()]
+
     def instrument_selected(self):
         self.direction_list.blockSignals(True)
         self.direction_list.setCurrentRow(-1)
@@ -339,10 +350,10 @@ class LineWindow(QWidget):
         if self.from_project:
             if self.changed:
                 self.in_memory[self.line.file_name] = self.line
-                dialogs.info(
+                dialogs.tell(
                     self, "Line closed",
                     f"Changes to line {self.line.line_name} that you did not save are kept in memory until you close "
-                    "this window. To keep them in the project, open the line again and press Save.",
+                    "this window. To keep them in the project, open the line again and press Save.", careful=True,
                 )
         elif self.changed and self.line.observations:
             answer = dialogs.question(
@@ -390,11 +401,7 @@ class LineWindow(QWidget):
         if self.changed and self.line.observations and not self._write():
             return False
         for name, line in list(self.in_memory.items()):
-            try:
-                with busy():
-                    self.project.save_line(line)
-            except GravitasError as problem:
-                dialogs.error(self, "Line not saved", problem.message)
+            if not save_line(self, self.project, line):
                 return False
             del self.in_memory[name]
         return True
@@ -406,6 +413,8 @@ class LineWindow(QWidget):
         """Lines of a session that did not end well: the new one stays in the window, the others wait in Open line."""
         new = lines.pop("", None)
         self.in_memory = lines
+        for line in lines.values():  # the project was opened just now: nobody changed them in between
+            line.version = next((k.version for k in self.project.lines if k.file_name == line.file_name), 0)
         last = new or list(lines.values())[-1]
         self.set_line(last, new is None)
         self.changed = True
@@ -421,11 +430,7 @@ class LineWindow(QWidget):
             )
             if answer != "Yes":
                 return False
-        try:
-            with busy():
-                self.project.save_line(self.line)
-        except GravitasError as problem:
-            dialogs.error(self, "Line not saved", problem.message)
+        if not save_line(self, self.project, self.line):
             return False
         self.in_memory.pop(self.line.file_name, None)
         self.line = self.line.deep_copy()  # the window goes on with its own copy
@@ -435,7 +440,7 @@ class LineWindow(QWidget):
     def save_line(self):
         if self._write():
             self.refresh(self.table.currentRow())
-            dialogs.info(
+            dialogs.tell(
                 self, "Line saved",
                 f"The line {self.line.line_name} was saved to this project (file lines/{self.line.file_name}.json).",
             )

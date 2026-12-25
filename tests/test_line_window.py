@@ -164,7 +164,7 @@ def test_unsaved_changes(window, answers):
     window.comments.setPlainText("windy")
     answers.give("nd02-nd03-2026-03-03")
     press(window, "cmdOpenLine")
-    assert "kept in memory until you close" in answers.last("info", "Line closed")
+    assert "kept in memory until you close" in answers.last("notice", "Line closed")
     answers.give("nd01-nd02-2026-03-02")
     press(window, "cmdOpenLine")
     assert window.line.comments == "windy" and window.changed

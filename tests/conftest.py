@@ -39,6 +39,9 @@ class Answers:
     def info(self, parent, title, text):
         self.said.append(("info", title, text))
 
+    def tell(self, parent, title, text, careful=False):
+        self.said.append(("notice", title, text))
+
     def warning(self, parent, title, text):
         self.said.append(("warning", title, text))
 
@@ -53,6 +56,10 @@ class Answers:
 
     def open_file(self, parent, title, file_filter):
         return str(self._answer("file dialog", title))
+
+    def open_files(self, parent, title, file_filter):
+        answer = self._answer("file dialog", title)
+        return [str(p) for p in (answer if isinstance(answer, list) else [answer] if answer else [])]
 
     def save_file(self, parent, title, name, file_filter):
         return str(self._answer("file dialog", title))
@@ -77,7 +84,8 @@ class Answers:
 @pytest.fixture
 def answers(monkeypatch):
     made = Answers()
-    for name in ("info", "warning", "error", "question", "open_file", "save_file", "folder", "text", "choose"):
+    for name in ("tell", "info", "warning", "error", "question", "open_file", "open_files",
+                 "save_file", "folder", "text", "choose"):
         monkeypatch.setattr(common.dialogs, name, getattr(made, name))
     yield made
     assert not made.next, f"answers that nobody asked for: {made.next}"

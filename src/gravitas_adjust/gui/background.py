@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import sys
 import threading
+import time
 
 from PySide6.QtCore import QEvent, QEventLoop, QObject, Qt, QTimer
 from PySide6.QtWidgets import QApplication, QProgressDialog
 
+from ..io.session_log import log
+
 SHOW_AFTER = 400  # ms; shorter work ends without opening a window
 CHECK_EVERY = 20  # ms
+PATIENCE = 3  # s for the work to stop after Cancel; then it is left alone, and it ends at its next step
 
 
 class Cancelled(Exception):
@@ -40,6 +44,7 @@ class _OnlyTheProgressWindow(QObject):
     def __init__(self, box):
         super().__init__()
         self.box = box
+        self.before = QApplication.activeModalWidget()
 
     def eventFilter(self, target, event):
         kind = event.type()
@@ -49,12 +54,19 @@ class _OnlyTheProgressWindow(QObject):
             return kind in self.BLOCKED and not self.box.isActiveWindow()
         if target is self.box or self.box.isAncestorOf(target):
             return False
+        message = QApplication.activeModalWidget()  # one that the program opened meanwhile must have its answer
+        if message not in (None, self.box, self.before) and (target is message or message.isAncestorOf(target)):
+            return False
         if kind == QEvent.Type.Close:
             event.ignore()
         return True
 
 
 _running = False
+
+
+def running() -> bool:
+    return _running
 
 
 def run(parent, title, text, work, can_cancel=False):
@@ -65,7 +77,7 @@ def run(parent, title, text, work, can_cancel=False):
     global _running
     if _running:
         raise Cancelled  # started by a timer or a signal while another one runs
-    progress, state = Progress(), {}
+    progress, state, began = Progress(), {}, time.perf_counter()
 
     def act():
         try:
@@ -89,6 +101,7 @@ def run(parent, title, text, work, can_cancel=False):
     def cancel():
         if can_cancel and thread.is_alive():
             progress.cancelled = True
+            QTimer.singleShot(1000 * PATIENCE, loop, loop.quit)  # it may wait for a disk or a server that do not answer
             box.setLabelText("Stopping...")
             box.show()
 
@@ -123,6 +136,10 @@ def run(parent, title, text, work, can_cancel=False):
         box.canceled.disconnect()
         box.close()
         box.deleteLater()
+    if thread.is_alive():
+        state["error"] = Cancelled()
+    outcome = type(state["error"]).__name__ if "error" in state else "done"
+    log.write("work", title, f"{outcome}, {time.perf_counter() - began:.1f} s", hide=False)
     if "error" in state:
         raise state["error"]
     return state["result"]

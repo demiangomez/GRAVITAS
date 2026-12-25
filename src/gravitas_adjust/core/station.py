@@ -61,6 +61,8 @@ class Station:
     z: float = float("nan")
     absolute_g: float | None = None  # mGal
     uncertainty: float | None = None  # mGal
+    frame: str = ""  # of the coordinates, when they come from CSRS-PPP; they are lost when others are typed
+    epoch: float | None = None  # decimal year, of the same coordinates
 
     @classmethod
     def from_coordinates(cls, name, c1, c2, c3, offset=0.0):
@@ -75,8 +77,8 @@ class Station:
         return _copy.copy(self)
 
     def update_coordinates(self, other: "Station") -> None:
-        """Take the position of another station; the offset is not touched."""
-        for field in ("x", "y", "z", "lat", "lon", "height"):
+        """Take the position of another station, with its frame and epoch; the offset is not touched."""
+        for field in ("x", "y", "z", "lat", "lon", "height", "frame", "epoch"):
             setattr(self, field, getattr(other, field))
 
 

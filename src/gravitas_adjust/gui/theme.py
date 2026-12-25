@@ -75,6 +75,7 @@ ICONS = {
     "adjust": '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/>'
               '<path d="M11 6.800L6 16.200M13 6.800l5 9.400M7 18h10"/>',
     "statistics": '<path d="M4 4v16h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+    "bell": '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 1.500h-15z"/><path d="M10 21h4M12 5V3.500"/>',
     "compare": '<path d="M4 8h14M15 5l3 3-3 3M20 16H6M9 13l-3 3 3 3"/>',
 }
 
@@ -255,6 +256,15 @@ QPushButton[kind="primary"]:pressed, QPushButton[kind="primary"]:focus {{ border
 QPushButton[kind="primary"]:pressed {{ background-color: {SCARLET_DARKEST}; }}
 QPushButton[kind="primary"]:disabled {{ background-color: {BORDER}; color: {SECONDARY}; border-color: {BORDER}; }}
 
+QToolButton[role="bell"] {{ background-color: transparent; color: {CARD}; border: 1px solid transparent;
+    border-radius: 8px; padding: 5px; font-weight: 600; }}
+QToolButton[role="bell"]:hover {{ background-color: {SCARLET_DARK}; }}
+QToolButton[role="bell"]:focus {{ border-color: {CARD}; }}
+QFrame[role="toast"] {{ background-color: {CARD}; border: 1px solid {GREY}; border-left: 5px solid {SUCCESS};
+    border-radius: 8px; }}
+QFrame[role="toast"][careful="true"] {{ border-left-color: {ALARM_BORDER}; }}
+QFrame[role="toast"] QLabel {{ border: none; background-color: transparent; }}
+
 QToolButton[role="task"] {{ background-color: {CARD}; color: {GREY_DARK}; font-size: 17px; border: 1px solid {BORDER_LIGHT};
     border-radius: 16px; padding: 12px 2px; font-weight: 600; }}
 QToolButton[role="task"]:hover {{ background-color: {HOVER}; border-color: {GREY}; }}
@@ -344,7 +354,12 @@ def graph_toolbar(canvas, parent):
     """Buttons to zoom, move and save a graph."""
     from matplotlib.backends.backend_qtagg import NavigationToolbar2QT
 
-    made = NavigationToolbar2QT(canvas, parent)
+    class Toolbar(NavigationToolbar2QT):
+        # without Subplots, which does nothing here (the margins of the graphs are computed by themselves), and without
+        # Customize, which accepts scales that the values cannot have and leaves a graph that fails each time it is drawn
+        toolitems = [item for item in NavigationToolbar2QT.toolitems if item[0] not in ("Subplots", "Customize")]
+
+    made = Toolbar(canvas, parent)
     made.setIconSize(QSize(20, 20))
     return made
 

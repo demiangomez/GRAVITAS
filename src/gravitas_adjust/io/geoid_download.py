@@ -114,12 +114,12 @@ def _receive_once(address, part, have, size, progress) -> None:
         with open(part, "ab" if goes_on else "wb") as stream:  # a server that ignores the range starts again
             done = have if goes_on else 0
             while packed := answer.read(1 << 18):
-                stream.write(packed)
-                done += len(packed)
-                progress(
+                progress(  # before writing: after Cancel nothing more is written
                     done // 1_000_000, size // 1_000_000,
                     f"Downloading the EGM2008 geoid grid: {done // 1_000_000} of {size // 1_000_000} MB",
                 )
+                stream.write(packed)
+                done += len(packed)
 
 
 def _unpack(part, target, sha256, size, progress) -> None:

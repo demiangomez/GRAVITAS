@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 from conftest import EXAMPLE, LINES, TABLET, Answers, control, press  # noqa: E402
 from PySide6.QtCore import Qt  # noqa: E402
-from PySide6.QtWidgets import QDialog, QLabel, QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QDialog  # noqa: E402
 
 from gravitas_adjust.app import make_application  # noqa: E402
 
@@ -26,11 +26,12 @@ app = make_application()
 sys.excepthook = sys.__excepthook__
 os.environ.pop("GRAVITAS_NO_DOWNLOAD", None)  # the maps of the guide have relief
 
-from gravitas_adjust.gui import common, main_window  # noqa: E402
+from gravitas_adjust.gui import common, main_window, notices  # noqa: E402
 from gravitas_adjust.io import settings  # noqa: E402
 
 answers = Answers()
-for name in ("info", "warning", "error", "question", "open_file", "save_file", "folder", "text", "choose"):
+for name in ("tell", "info", "warning", "error", "question", "open_file", "open_files",
+             "save_file", "folder", "text", "choose"):
     setattr(common.dialogs, name, getattr(answers, name))
 scripts = []
 
@@ -121,17 +122,16 @@ def main():
             shot = "05_line_window_excel_loaded.png" if number == 0 else "07_line_window_tablet_loaded.png"
             picture(lines.window(), shot)
         press(lines, "cmdSave")
-        answers.give("No")
         press(lines, "cmdNew")
     lines.window().close()
 
-    answers.give(EXAMPLE / "station_coordinates_gnss.txt", "Update 31 stations")
+    answers.give(EXAMPLE / "station_coordinates_gnss.txt", "Update 60 stations")
     window.update_coordinates()
-    box = common.dialogs._box(QMessageBox.Icon.Information, None, *answers.said[-1][1:])
-    box.findChild(QLabel, "qt_msgbox_label").setMinimumWidth(300)
-    box.show()
-    picture(box, "08_coordinates_updated.png")
-    box.close()
+    notices.notices.tell(window, *answers.said[-1][1:])
+    picture(window, "08_coordinates_updated.png")
+    for toast in window.findChildren(notices.Toast):
+        toast.close()
+    notices.notices.read()
 
     absolute = window.show_window(main_window.AbsoluteWindow)
     wait_for_relief(absolute.map)

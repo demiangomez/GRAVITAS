@@ -126,7 +126,10 @@ def test_server_error_is_tried_again(server):
 
 def test_cancel_keeps_what_was_received(server):
     def stop(done, total, text):
-        raise background.Cancelled
+        if background.Cancelled in stopped or stopped.append(background.Cancelled):
+            raise background.Cancelled  # at the second block
+
+    stopped = []
 
     with pytest.raises(background.Cancelled):
         get(server, progress=stop)

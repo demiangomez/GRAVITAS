@@ -45,7 +45,7 @@ If you already use Python (3.11 or later), `pip install gravitas-adjust` does th
 
 A GRAVITAS project is a folder with three items, all required:
 
-- `database.json`: the stations (benchmarks), their coordinates and the AG stations;
+- `project.json`: the description of the project, the stations (benchmarks), their coordinates and the AG stations;
 - `lines/`: one file per gravity line (`.json`). It is empty in a new project; the line window writes a file each time a line is saved (**Save line**);
 - `instruments/`: one file per gravimeter (`.json`) with its calibration curve. Every gravimeter used in the lines must have its file here before its lines are imported (Section 3).
 
@@ -55,11 +55,26 @@ To create a project, make a new empty folder (for example `Project_1`), press **
 
 A new project has no stations: they are created when the first lines are imported. It has no gravimeters either: until one is added, **Lines > Add/Edit gravity line** says that the project has no gravimeter calibrations and where to load them.
 
+**Your work is not lost.**
+
+- A window with changes that were not saved asks before it closes: **Save**, **Don't save** or **Cancel**.
+- GRAVITAS copies the changes that are not saved to the folder `recovery` of the project every 10 seconds. If the program or the computer stops suddenly, GRAVITAS offers to recover them the next time you open the project; the project itself does not change until you press Save in the window.
+- Every file is written complete or not at all, also when the disk is full. A change that needs several files (new coordinates of a station that is in several lines) is made in all of them or in none.
+- The folder `backup` of the project keeps the previous version of each file. If a file is damaged, GRAVITAS names it when it opens the project and offers to use the previous version.
+- A project is open in one GRAVITAS at a time (file `in_use.lock`), so two people do not write in the same project of a shared folder.
+- If a line was changed and saved in another window (for example **Line Statistics**) after you opened it, GRAVITAS asks before it replaces that version.
+
+**Notices.** What went well, or is good to know, appears for some seconds at the bottom of the window and does not stop the work. The bell of the main window keeps the notices of the session. GRAVITAS opens a message window only for errors, questions and what needs your attention.
+
+**Long work.** While GRAVITAS adjusts, runs a LOOCV, opens or imports a project or downloads a file, a small window shows the progress; press **Cancel**, where there is one, to stop it.
+
+**If something fails.** GRAVITAS writes a log of each session on your computer (**Tools > Open the folder of the session logs**), with the windows and buttons used and the errors. It never holds gravity values, readings or coordinates, but it can hold names of stations and lines. It is not sent anywhere; send the last file to the authors if you want to report a problem.
+
 ## 3. Gravimeters and calibration curves
 
 A relative gravimeter gives readings in counter units. GRAVITAS converts them to mGal with the calibration curve of the gravimeter: a table with the cumulative value in mGal at the counter readings 0, 100, 200, ... GRAVITAS interpolates between the table values with a spline.
 
-To add a gravimeter, choose **Instruments > Add/remove/modify instrument**, press **New** (while the list of gravimeters is empty, **Save** is greyed out) and type its name (letters, digits, `-` or `_`, for example `g101`). GRAVITAS creates the gravimeter without calibration values, selects it and says what to do next: type or paste the table in the **Calibration curve** box (one value per line, or separated by spaces or commas) and press **Save**. A gravimeter created with **New** but without its table cannot be used: the import of its lines stops with a message that names it. GRAVITAS checks that:
+To add a gravimeter, choose **Instruments > Add/remove/modify instrument**, press **New** (while the list of gravimeters is empty, **Save** is greyed out) and type its name (letters, digits, `-` or `_`, 31 at most, for example `g101`). GRAVITAS creates the gravimeter without calibration values, selects it and says what to do next: type or paste the table in the **Calibration curve** box (one value per line, or separated by spaces or commas) and press **Save**. A gravimeter created with **New** but without its table cannot be used: the import of its lines stops with a message that names it. GRAVITAS checks that:
 
 - every value is a number;
 - the table has at least three values;
@@ -115,7 +130,9 @@ There are three ways to enter or correct coordinates:
 
 - **Lines > Benchmarks > Add/Edit/Remove benchmarks...**: edit one station. Type latitude, longitude and height (or geocentric X, Y, Z) and press **Save and Exit** to write the change to the database and to every line that uses the station. GRAVITAS rejects text and values out of range and shows the stored values again.
 - **Tools > Update station coordinates from a text file (X, Y, Z)...**: update many stations at once (Section 10).
-- **Load a CSRS-PPP result file...**, in the same window: takes the coordinates of the selected station from the `.sum` file that the CSRS-PPP online service of Natural Resources Canada sends. GRAVITAS shows the coordinates and their uncertainty and asks before it uses them.
+- **Load CSRS-PPP results...**, in the same window: takes the coordinates from the results of the CSRS-PPP online service of Natural Resources Canada. Choose the `.zip` files as the service sends them (or the `.sum` file inside each one). One file is used for the selected station. With several files, each one goes to the station whose name is the marker of the observations or the name of the file. GRAVITAS shows how much each station moves and asks before it uses the coordinates. It leaves out, and names, the results that match no station, two results of the same station, and those more than 2 km away from the station.
+
+  The frame (for example IGS20) and the epoch of the coordinates are kept with the station. GRAVITAS gives a notice when the stations have coordinates in different frames, or of epochs more than one year apart. Use the same frame for all of them if you can; a difference of 1 cm in the height is 0.003 mGal in the gravity (free-air gradient, 0.3086 mGal/m).
 
 A station can be deleted only when no line uses it. **Lines > Benchmarks > Output benchmarks with no height** writes a KML file with the stations that still have no height.
 
@@ -158,7 +175,7 @@ It adjusts the network and lists warnings when:
 
 The leave-one-out cross-validation (LOOCV) checks each AG station against the rest of the network. GRAVITAS removes one AG station from the constraints, adjusts the network again, and compares the adjusted gravity at that station with its AG value. The residual is $r = g_{AG} - g_{est}$, where $g_{AG}$ is the AG value and $g_{est}$ the adjusted gravity, and its uncertainty is $\sigma = \sqrt{\sigma_{AG}^2 + \sigma_{est}^2}$, where $\sigma_{AG}$ and $\sigma_{est}$ are their uncertainties. A station passes when $|r| \le 2\sigma$ (95 % interval). A residual outside this interval points to a problem in the lines that tie the station to the network (Sobrero et al. 2024, 2025).
 
-Press **Leave-one-out validation (LOOCV)...** in the adjustment window. GRAVITAS runs the LOOCV at once with the active lines and AG stations; a progress bar shows each run. If the LOOCV cannot be done (for example with fewer than two active AG stations), a message says why. When it ends, GRAVITAS asks where to save the table (CSV); a figure (PNG) with the same name is saved next to it, with the residual of every AG station and its 95 % interval, and a box plot of the residuals (Section 11.9). If you cancel, the figure is still shown.
+Press **Leave-one-out validation (LOOCV)...** in the adjustment window. GRAVITAS runs the LOOCV at once with the active lines and AG stations; a progress bar shows each run, and **Cancel** stops it. If the LOOCV cannot be done (for example with fewer than two active AG stations), a message says why. When it ends, GRAVITAS asks where to save the table (CSV); a figure (PNG) with the same name is saved next to it, with the residual of every AG station and its 95 % interval, and a box plot of the residuals (Section 11.9). If you cancel, the figure is still shown.
 
 **Runs.** The LOOCV adjusts the network once for each active AG station, each time without that station as a constraint. Each of these adjustments is a *run* (in the cross-validation literature, a *fold*). With *n* active AG stations there are *n* runs. With only two AG stations, both runs test the same gravity difference between them, so the LOOCV gives a single independent check.
 
@@ -195,6 +212,8 @@ Press **Output Result** in the adjustment window, choose the output file with th
 The options of the save window leave out the stations with an uncertainty equal to or above a threshold (1 mGal by default), with zero ellipsoidal height, or without adjusted gravity, and sort the stations by name or by decreasing uncertainty. **Save KML** writes the stations for Google Earth.
 
 GRAVITAS writes nothing, and explains why, when a station has no latitude or longitude, or when it does not have the geoid grid.
+
+**Geoid grid.** The first time, GRAVITAS offers to download the EGM2008 grid (828 MB; it needs 1.8 GB free while it works and uses 933 MB later). If the internet fails, GRAVITAS waits and goes on from where it stopped; if you cancel or close the program, the next download also goes on from there.
 
 ## 10. Tools: comparing solutions and updating coordinates
 
@@ -262,7 +281,7 @@ The main window opens with no working folder (Fig. 1). The working folder is the
 
 ![Project window of a new project.](user_guide_images/02_project_window.png){width=70%}
 
-The main window now shows the working folder (Fig. 3; the description of the project appears when the mouse is over it), and the menus **Instruments**, **Lines** and **Gravity** and the large buttons are active. The four numbers count the gravimeters, lines, stations and AG stations saved in the project. GRAVITAS created the folders `lines` and `instruments` and the file `database.json` inside `example_project`.
+The main window now shows the working folder (Fig. 3; the description of the project appears when the mouse is over it), and the menus **Instruments**, **Lines** and **Gravity** and the large buttons are active. The four numbers count the gravimeters, lines, stations and AG stations saved in the project. GRAVITAS created the folders `lines` and `instruments` and the file `project.json` inside `example_project`.
 
 ![Main window with the example project open.](user_guide_images/03_main_window_project_open.png){width=60%}
 
@@ -303,9 +322,9 @@ The line files carry the latitude and longitude of each station but no height. T
 
 1. Choose **Tools > Update station coordinates from a text file (X, Y, Z)...** and select `gravitas_example/station_coordinates_gnss.txt`.
 2. GRAVITAS compares the file with the project and lists what it will change: 60 stations to update. Press **Update 60 stations**.
-3. A message confirms the update (Fig. 8). The new coordinates are saved in `database.json` and in every line that uses each station.
+3. A notice at the bottom of the window confirms the update (Fig. 8), and the bell at the top keeps it. The new coordinates are saved in `project.json` and in every line that uses each station.
 
-![Message after the coordinate update.](user_guide_images/08_coordinates_updated.png){width=60%}
+![Notice after the coordinate update.](user_guide_images/08_coordinates_updated.png){width=60%}
 
 The heights are ellipsoidal heights (WGS84), the heights given by GNSS.
 
@@ -389,9 +408,18 @@ When a file is loaded, GRAVITAS shows one box with the points to check, grouped 
 | The adjustment did not pass the chi-square test | large residuals remain after 10 iterations | check the outliers and the lines with large residuals |
 | Geoid model needed | the EGM2008 grid is not on this computer | press **Download**, or choose the file (Section 1) |
 | The map is drawn without relief (message 'No relief on the map') | the elevation data of the map area could not be downloaded (no internet) and there is no saved copy of that area | connect to the internet and open the window again: the relief is downloaded once and kept on the computer |
-| The geoid grid could not be downloaded | no internet connection, or less than 1 GB free | correct it and save the solution again |
+| The geoid grid could not be downloaded | the internet failed for several minutes | try again: the download goes on from where it stopped, or choose the file (Section 9) |
+| The download needs ... GB free on this computer | the disk is almost full | free some space and save the solution again |
 | Latitude or longitude missing or out of range for: ... | a station without coordinates | correct them in the station window (Section 5) |
 | LOOCV needs at least two AG stations | only one AG station is active | add or switch on AG stations |
+| Changes not saved | you are closing a window with changes | **Save**, **Don't save**, or **Cancel** to stay in the window (Section 2) |
+| Work that was not saved | the last session did not end well | **Recover** opens the changes in their window; check them and press Save there (Section 2) |
+| Damaged project files | a file of the project cannot be read | use the previous version that GRAVITAS offers, or put back your own copy (Section 2) |
+| The project ... is open in GRAVITAS on the computer ... | another person, or another window of the program, has the project open | close it there first (Section 2) |
+| Line ... was changed and saved in another window | the same line was open in two windows | **Cancel** keeps the version saved in the project; **Save this one** replaces it (Section 2) |
+| The project changed (notice) | the project changed after the adjustment window was opened | close the adjustment window and open it again |
+| ... is not a usable CSRS-PPP result | the file is not a result of the service, is incomplete, or is a kinematic solution | choose the `.zip` that the service sends, or process the station again in static mode (Section 5) |
+| Coordinates in different frames or epochs (notice) | the stations have results of CSRS-PPP in different frames, or of different years | process the older observations again if you need all of them in one frame (Section 5) |
 
 ## References
 

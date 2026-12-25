@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtCore import QEvent, QLockFile, QSize, QSysInfo, Qt, QTimer
-from PySide6.QtGui import QAction
+from PySide6.QtCore import QEvent, QLockFile, QSize, QSysInfo, Qt, QTimer, QUrl
+from PySide6.QtGui import QAction, QDesktopServices
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -28,6 +28,8 @@ from ..core.errors import GravitasError
 from ..io.exports import export_tablet_database, write_rejected_and_good, write_zero_height
 from ..io.project import Project, line_from_dict
 from ..io.recovery import Recovery
+from ..io.session_log import log
+from ..io.settings import user_folder
 from . import background, theme
 from .absolute import AbsoluteWindow
 from .adjust import AdjustWindow, std
@@ -35,6 +37,7 @@ from .common import busy, button, dialogs, save_first
 from .compare import CompareWindow
 from .instruments import InstrumentsWindow
 from .line_window import LineWindow
+from .notices import NoticeButton, notices
 from .plots import PlotWindow, histogram
 from .stations import StationsDialog
 from .statistics import StatisticsWindow, network_of
@@ -132,6 +135,7 @@ class MainWindow(QMainWindow):
         inside.addWidget(credit)
         page.addLayout(inside, 1)
         self.setCentralWidget(body)
+        body.setFocus()  # no button starts with the frame of the keyboard
         self.resize(940, 640)
 
     def _header(self):
@@ -157,6 +161,7 @@ class MainWindow(QMainWindow):
         version = QLabel(f"Version {__version__}")
         version.setProperty("role", "chip")
         row.addWidget(version, 0, Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(NoticeButton(notices), 0, Qt.AlignmentFlag.AlignVCenter)
         return header
 
     def _project_panel(self):
@@ -289,12 +294,20 @@ class MainWindow(QMainWindow):
             tools, "Update station coordinates from a text file (X, Y, Z)...", "mnuUpdateCoordinates",
             self.update_coordinates,
         )
+        self._add(tools, "Open the folder of the session logs", "mnuLogs", self.open_logs)
 
     def _add(self, menu, text, tag, action):
         item = QAction(text, self)
         item.setObjectName(tag)
         item.setMenuRole(QAction.MenuRole.NoRole)  # macOS must not move it to another menu
-        item.triggered.connect(lambda checked=False: action())
+
+        def chosen(checked=False):
+            if background.running():  # the menu bar of macOS does not go through the filter of the clicks
+                return
+            log.write("menu", text, tag)
+            action()
+
+        item.triggered.connect(chosen)
         menu.addAction(item)
 
     # ---------------------------------------------------------------- windows
@@ -307,6 +320,7 @@ class MainWindow(QMainWindow):
                 return window.content
         with busy():
             window = ToolWindow(kind(self), self._closed)
+        log.write("opened", window.content.title)
         self.windows.append(window)
         window.show()
         if hasattr(window.content, "opened"):
@@ -314,6 +328,7 @@ class MainWindow(QMainWindow):
         return window.content
 
     def _closed(self, window):
+        log.write("closed", window.content.title)
         if window in self.windows:
             self.windows.remove(window)
         self.show_numbers()
@@ -661,6 +676,9 @@ class MainWindow(QMainWindow):
             with busy():
                 action(path)
             return True
+        except GravitasError as problem:
+            dialogs.error(self, "File not written", problem.message)
+            return False
         except (OSError, ValueError) as problem:
             dialogs.error(
                 self, "File not written",
@@ -676,7 +694,7 @@ class MainWindow(QMainWindow):
         if path and self._export(
             path, lambda p: export_tablet_database(p, self.project.stations, self.project.instruments)
         ):
-            dialogs.info(self, "Database exported", f"Successfully exported the database to {path}")
+            dialogs.tell(self, "Database exported", f"Successfully exported the database to {path}")
 
     def export_zero_height(self):
         if not self.has_stations("export the stations with zero height"):
@@ -693,7 +711,7 @@ class MainWindow(QMainWindow):
         )
         if path and self._export(path, lambda p: write_zero_height(p, found)):
             plural = "station" if len(found) == 1 else "stations"
-            dialogs.info(self, "KML export", f"KML file written: {path} ({len(found)} {plural} with zero height).")
+            dialogs.tell(self, "KML export", f"KML file written: {path} ({len(found)} {plural} with zero height).")
 
     def export_rejected(self):
         if not self.has_lines():
@@ -706,11 +724,16 @@ class MainWindow(QMainWindow):
         count = []
         nodes = network_of(self.project.lines, self.project.stations).nodes()
         if self._export(path, lambda p: count.extend(write_rejected_and_good(p, self.project.lines, nodes))):
-            dialogs.info(
+            dialogs.tell(
                 self, "KML export", f"KML file written: {path} ({count[0]} rejected and {count[1]} good lines)."
             )
 
     # ------------------------------------------------------------------ tools
+    def open_logs(self):
+        folder = user_folder() / "logs"
+        if not folder.is_dir() or not QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder))):
+            dialogs.info(self, "Session logs", f"The logs of the last sessions are in the folder {folder}")
+
     def update_coordinates(self):
         if self.project is None:
             dialogs.error(
@@ -747,7 +770,7 @@ class MainWindow(QMainWindow):
             dialogs.error(self, "Coordinates not updated", problem.message)
             return
         done = sum(r.status == "updated" for r in rows)
-        dialogs.info(
+        dialogs.tell(
             self, "Coordinates updated", f"{done} stations updated in the database and in their lines. {summary}"
         )
 

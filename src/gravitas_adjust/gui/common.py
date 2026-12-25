@@ -19,7 +19,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..core.errors import GravitasError
+from ..io.session_log import log
 from . import theme
+from .notices import notices
 
 OFF = QColor(theme.OFF)  # stations, gravimeters and lines switched off
 MARK = QColor(theme.SCARLET)  # what has data, absolute stations
@@ -33,12 +36,18 @@ class Dialogs:
         self.last_folder = str(Path.home())
 
     def _box(self, icon, parent, title, text):
+        log.write(icon.name.lower(), title, text)
         box = QMessageBox(icon, title, text, parent=parent)
         box.setTextFormat(Qt.TextFormat.PlainText)
         if icon != QMessageBox.Icon.Question:
             theme.make_primary(box.addButton(QMessageBox.StandardButton.Ok))
         box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         return box
+
+    def tell(self, parent, title, text, careful=False):
+        """Something that went well, or that is good to know: a notice that does not stop the work."""
+        log.write("notice", title, text)
+        notices.tell(parent, title, text, careful)
 
     def info(self, parent, title, text):
         self._box(QMessageBox.Icon.Information, parent, title, text).exec()
@@ -59,7 +68,9 @@ class Dialogs:
         box.setDefaultButton(made[default])
         box.setEscapeButton(made[default])
         box.exec()
-        return next((label for label, button in made.items() if button is box.clickedButton()), default)
+        answer = next((label for label, button in made.items() if button is box.clickedButton()), default)
+        log.write("answer", answer)
+        return answer
 
     def _remember(self, path):
         if path:
@@ -68,6 +79,11 @@ class Dialogs:
 
     def open_file(self, parent, title, file_filter) -> str:
         return self._remember(QFileDialog.getOpenFileName(parent, title, self.last_folder, file_filter)[0])
+
+    def open_files(self, parent, title, file_filter) -> list[str]:
+        paths = QFileDialog.getOpenFileNames(parent, title, self.last_folder, file_filter)[0]
+        self._remember(paths[0] if paths else "")
+        return paths
 
     def save_file(self, parent, title, name, file_filter) -> str:
         """Path to write, or ''. The extension of the filter is added when the user leaves it out."""
@@ -105,6 +121,28 @@ def save_first(parent, what, save) -> bool:
     return answer == "Don't save" or (answer == "Save" and save())
 
 
+def save_line(parent, project, line) -> bool:
+    """Save a line; when another window saved it meanwhile, the user decides. False: not saved, nothing changed."""
+    try:
+        with busy():
+            project.save_line(line)
+        return True
+    except GravitasError as problem:
+        if problem.code != "changedElsewhere":
+            dialogs.error(parent, "Line not saved", problem.message)
+            return False
+        text = f"{problem.message}\n\nIf you save this one, the changes made in the other window are lost."
+    if dialogs.question(parent, "Line changed in another window", text, ["Save this one", "Cancel"], "Cancel") == "Cancel":
+        return False
+    try:
+        with busy():
+            project.save_line(line, overwrite=True)
+        return True
+    except GravitasError as problem:
+        dialogs.error(parent, "Line not saved", problem.message)
+        return False
+
+
 def fixed_font() -> QFont:
     return theme.number_font(QApplication.font().pointSizeF())
 
@@ -120,7 +158,12 @@ def button(text, tag, action, tooltip="", primary=False) -> QPushButton:
     made.setObjectName(tag)
     made.setToolTip(tooltip)
     made.setAutoDefault(False)
-    made.clicked.connect(lambda checked=False: action())
+
+    def pressed(checked=False):
+        log.write("button", text, tag)
+        action()
+
+    made.clicked.connect(pressed)
     return made
 
 
@@ -176,6 +219,7 @@ def show_unexpected_error(kind, value, trace) -> None:
     """An error nobody expected: say it with the text that helps to correct it, and keep the program open."""
     text = "".join(traceback.format_exception(kind, value, trace))
     print(text, file=sys.stderr)
+    log.error(kind, value, trace)
     while QApplication.overrideCursor() is not None:
         QApplication.restoreOverrideCursor()
     parent = QApplication.activeWindow()

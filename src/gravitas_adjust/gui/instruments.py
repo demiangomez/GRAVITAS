@@ -54,6 +54,9 @@ class InstrumentsWindow(QWidget):
         return sorted(self.project.instruments)
 
     def fill(self, current=None):
+        for window in self.main.windows:
+            if hasattr(window.content, "instruments_changed"):
+                window.content.instruments_changed()
         self.drop.clear()
         self.drop.addItems(self.names())
         if current in self.names():
@@ -131,10 +134,11 @@ class InstrumentsWindow(QWidget):
         if name is None:
             return
         name = name.strip().lower()  # the line files are read in lower case
-        if not re.fullmatch(r"[a-z0-9_-]+", name):
+        if not re.fullmatch(r"[a-z0-9_-]{1,31}", name):
             dialogs.error(
                 self, "Instrument not created",
-                "The instrument name must use letters, digits, - or _ only (for example g101).",
+                "The instrument name must use letters, digits, - or _ only (for example g101), and no more than 31, "
+                "which is the limit of the sheet names of Excel in the database for the tablet.",
             )
             return
         if name in (n.lower() for n in self.project.instruments):
@@ -163,6 +167,15 @@ class InstrumentsWindow(QWidget):
             dialogs.info(self, "No gravimeters", "There are no gravimeters in this project to remove.")
             return
         users = self.project.lines_using(name)
+        opened = [line.line_name for w in self.main.windows if hasattr(w.content, "lines_open")
+                  for line in w.content.lines_open() if name in line.instruments]
+        if opened and not users:
+            dialogs.error(
+                self, "Gravimeter in use",
+                f"Gravimeter {name} was not removed, because line {opened[0]}, open in the window of the gravity lines, "
+                "was measured with it.",
+            )
+            return
         if users:
             dialogs.error(
                 self, "Gravimeter in use",
@@ -186,4 +199,4 @@ class InstrumentsWindow(QWidget):
             dialogs.error(self, "Gravimeter not removed", problem.message)
             return
         self.fill()
-        dialogs.info(self, "Gravimeter removed", f"Gravimeter {name} was removed from this project.")
+        dialogs.tell(self, "Gravimeter removed", f"Gravimeter {name} was removed from this project.")

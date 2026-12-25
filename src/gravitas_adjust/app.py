@@ -55,6 +55,10 @@ def main() -> int:
         return copy_example(arguments[1] if len(arguments) > 1 else "gravitas_example")
     application = make_application()
     from .gui.main_window import MainWindow
+    from .io.session_log import log
+
+    log.start(__version__)
+    application.aboutToQuit.connect(log.finish)
 
     window = MainWindow()
     window.show()

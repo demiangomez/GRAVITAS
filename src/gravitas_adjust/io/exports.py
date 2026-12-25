@@ -6,6 +6,7 @@ import zipfile
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from ..core.errors import GravitasError
 from .whole_file import whole_file
 
 DONUT = "http://maps.google.com/mapfiles/kml/shapes/donut.png"
@@ -18,6 +19,13 @@ def export_tablet_database(path, stations, instruments) -> None:
     """Workbook for the tablet app Log4G: the stations, and one sheet with the table of each gravimeter."""
     import xlwt
 
+    long = [name for name in instruments if not 0 < len(name) <= 31 or set(name) & set("[]:\\?/*'")]
+    if long:
+        raise GravitasError(
+            "sheetName",
+            f"The database was not written: Excel does not accept {', '.join(long)} as the name of a sheet (at most 31 "
+            "characters, without [ ] : \\ ? / * '). Use a gravimeter with a shorter name.",
+        )
     book = xlwt.Workbook(encoding="utf-8")
     sheet = book.add_sheet("Sheet1")
     for column, name in enumerate(TABLET_COLUMNS):

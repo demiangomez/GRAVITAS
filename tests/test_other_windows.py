@@ -283,7 +283,7 @@ def test_menus(example, answers, tmp_path):
     assert zipfile.ZipFile(tmp_path / "zero.kmz").read("doc.kml").count(b"<Placemark>") == 1
     answers.give(tmp_path / "lines.kml")
     menu(example, "mnuRejected")
-    assert "0 rejected and 16 good lines" in answers.last("info", "KML export")
+    assert "0 rejected and 16 good lines" in answers.last("notice", "KML export")
     answers.give(tmp_path / "no_such_folder" / "x.xls")
     menu(example, "mnuExportDatabase")
     answers.last("error", "File not written")
@@ -427,3 +427,35 @@ def test_elevation_bar_fits(example):
         w.map.canvas.draw()
         box, page = w.map._bar_axes.get_tightbbox(), w.map.figure.bbox
         assert box.x1 <= page.x1 and box.y0 >= 0 and box.y1 <= page.y1, size
+
+
+def test_map_moved_far_away(qtbot):
+    """Zooming out many times takes the limits of the axes far from the Earth."""
+    from gravitas_adjust.gui.map_view import MapView
+
+    view = MapView([])
+    qtbot.addWidget(view)
+    for limit in (10, 800, 1e6):
+        view.ax.set_ylim(-limit, limit)
+        view.ax.set_xlim(-limit, limit)
+        view._ticks()  # matplotlib only prints the errors of its own calls
+        view.canvas.draw()
+
+
+def test_loocv_without_a_value(example, answers):
+    """An AG station without value: a message, as in the adjustment."""
+    example.project.ag_stations[1].absolute_g = None
+    w = example.show_window(AdjustWindow)
+    press(w, "cmdLoocv")
+    assert example.project.ag_stations[1].name in answers.last("error", "LOOCV not run")
+
+
+def test_long_name_of_gravimeter(example, answers, tmp_path):
+    w = example.show_window(InstrumentsWindow)
+    answers.give("g" * 32)
+    press(w, "cmdNew")
+    assert "no more than 31" in answers.last("error", "Instrument not created")
+    example.project.instruments["g" * 32] = np.zeros(3)  # from an older project
+    answers.give(tmp_path / "a.xls")
+    menu(example, "mnuExportDatabase")
+    assert "at most 31" in answers.last("error") and not (tmp_path / "a.xls").exists()

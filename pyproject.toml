@@ -23,7 +23,7 @@ dependencies = [
 
 [project.optional-dependencies]
 matlab = ["mat-io>=1.0.2"]
-test = ["pytest>=8", "pytest-qt>=4.4", "mat-io>=1.0.2"]
+test = ["pytest>=9", "pytest-qt>=4.4", "mat-io>=1.0.2", "psutil>=6"]
 
 [project.scripts]
 gravitas = "gravitas_adjust.app:main"
@@ -33,6 +33,9 @@ packages = ["src/gravitas_adjust"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# a test that waits for ever ends the run and shows where it was
+faulthandler_timeout = 300
+faulthandler_exit_on_timeout = true
 
 [tool.ruff]
 line-length = 124

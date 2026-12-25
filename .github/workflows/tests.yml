@@ -10,7 +10,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         python: ["3.11", "3.13"]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 40
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
@@ -44,4 +44,15 @@ jobs:
         shell: bash
         run: |
           mkdir away && cp -R tests away/ && cd away
-          uv run --no-project --python ../clean python -m pytest -q tests -W ignore
+          uv run --no-project --python ../clean python -m pytest -q tests -W ignore -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true
+      - name: Robot of the windows, damaged files and the program killed while saving
+        shell: bash
+        env:
+          ROBOT_INSTALLED: "1"
+        run: |
+          uv run --no-project --python clean python -u tools/robot_of_the_windows.py robot_output --actions 6000 --seed ${{ github.run_number }} --slow 4
+          uv run --no-project --python clean python -u tools/damage_disk_and_kill.py files read_only kill
+      - name: Findings of the robot
+        if: failure()
+        shell: bash
+        run: cat robot_output/findings.txt robot_output/stuck.txt | head -300

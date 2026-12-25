@@ -34,7 +34,7 @@ def test_route(main, answers, dialog_script, tmp_path, qtbot):
         answers.give(EXAMPLE / f"{name}.xlsx")
         press(lines, "cmdLoad")
         press(lines, "cmdSave")
-        answers.last("info", "Line saved")
+        answers.last("notice", "Line saved")
         press(lines, "cmdNew")
 
     def load_all(dialog):
@@ -47,14 +47,14 @@ def test_route(main, answers, dialog_script, tmp_path, qtbot):
         answers.give(EXAMPLE / f"{name}.xlsx")
         press(lines, "cmdLoadFromTablet")
         press(lines, "cmdSave")
-        answers.last("info", "Line saved")
+        answers.last("notice", "Line saved")
         press(lines, "cmdNew")
     lines.window().close()
     assert len(main.project.lines) == 16 and len(main.project.stations) == 60
 
     answers.give(EXAMPLE / "station_coordinates_gnss.txt", "Update 60 stations")
     menu(main, "mnuUpdateCoordinates")
-    assert answers.last("info", "Coordinates updated").startswith("60 stations updated")
+    assert answers.last("notice", "Coordinates updated").startswith("60 stations updated")
 
     menu(main, "mnuAbsoluteGravity")
     absolute = main.windows[-1].content
@@ -67,7 +67,7 @@ def test_route(main, answers, dialog_script, tmp_path, qtbot):
         control(absolute, "txtUncert").setText(uncertainty)
         press(absolute, "cmdSaveValue")
     press(absolute, "cmdSave")
-    assert "5 stations" in answers.last("info", "Saved")
+    assert "5 stations" in answers.last("notice", "Saved")
     absolute.window().close()
 
     menu(main, "mnuAdjust")
@@ -111,3 +111,16 @@ def test_guide_shows_the_numbers_of_the_program(saved_example):
     for s in p.ag_stations:
         assert f"{s.name} ({s.absolute_g:.3f} mGal)" in guide or f"({s.absolute_g:.3f} and" in guide, s.name
     assert [text for text in expected if text not in guide] == []
+
+
+def test_guide_names_the_files_of_a_project(saved_example):
+    """The .json files that the guide names are the ones that the program writes, and its table is in one piece."""
+    import re
+    from pathlib import Path
+
+    guide = (Path(__file__).parent.parent / "docs" / "USER_GUIDE.md").read_text(encoding="utf-8")
+    written = {p.name for p in saved_example.rglob("*.json")}
+    named = set(re.findall(r"`(?:[\w<>]+/)*([\w-]+\.json)`", guide))
+    assert "project.json" in named and named <= written, named - written
+    references = guide.index("\n## References")
+    assert "\n|" not in guide[references:]
