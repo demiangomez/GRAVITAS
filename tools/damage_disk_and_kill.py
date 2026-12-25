@@ -17,6 +17,8 @@ import time
 import traceback
 from pathlib import Path
 
+import psutil
+
 os.environ |= {"QT_QPA_PLATFORM": "offscreen", "GRAVITAS_NO_DOWNLOAD": "1"}
 HERE = Path(__file__).resolve().parents[1]
 if os.environ.get("ROBOT_INSTALLED") != "1":
@@ -298,8 +300,12 @@ def kill():
         )
         process.stdout.readline()
         time.sleep(chance.uniform(0.0, 0.25))
-        process.kill()
-        process.wait()
+        # in a virtual environment of Windows the program is a child of the process that was started
+        family = [*psutil.Process(process.pid).children(recursive=True), process]
+        for member in family:
+            member.kill()
+        for member in family:
+            member.wait()
         pending = list(folder.rglob("pending_changes.json")) + list(folder.rglob("*.new"))
         killed_with_work += bool(pending)
         try:

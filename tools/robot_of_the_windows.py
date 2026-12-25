@@ -325,6 +325,10 @@ def step():
         checked[0] = count
         check()
     modal = QApplication.activeModalWidget()
+    cursor = QApplication.overrideCursor()
+    if modal is None and cursor is not None and cursor.shape() == Qt.CursorShape.WaitCursor:
+        time.sleep(0.002)  # inside common.busy: the clicks of a person wait there until the work ends, so the robot too
+        return
     windows = (
         [modal]
         if modal
