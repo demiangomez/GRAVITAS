@@ -90,8 +90,8 @@ _TIME_FORMATS = {
 
 def parse_time(value, file_format):
     """(time in UTC, '') or (None, problem). Only explicit formats, so day and month are never swapped."""
-    if isinstance(value, datetime):
-        return value, ""
+    if isinstance(value, datetime):  # a date cell is a fraction of a day: back to the nearest second
+        return (value + timedelta(microseconds=500_000)).replace(microsecond=0), ""
     if not isinstance(value, str):
         return None, "the time must be text (yyyy-mm-dd HH:MM, UTC); found a number or an empty cell."
     text, offset = value.strip(), timedelta(0)

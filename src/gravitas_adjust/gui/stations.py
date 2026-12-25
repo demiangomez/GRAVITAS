@@ -1,0 +1,259 @@
+"""List of stations: choose one for a line, or add, edit and delete them (MATLAB fg_find_benchmark)."""
+
+from __future__ import annotations
+
+import math
+
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QDialog,
+    QGridLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QVBoxLayout,
+)
+
+from ..core.distance import geodesic_distance
+from ..core.errors import GravitasError
+from ..core.station import Station, find_station
+from .common import BLUE, busy, button, dialogs, fill_list, number
+
+NEAR_KM = 80
+
+
+class StationsDialog(QDialog):
+    """With near=(lat, lon) it is used to choose a station (self.chosen); without it, to edit the list."""
+
+    def __init__(self, project, near=None, parent=None):
+        super().__init__(parent)
+        self.project = project
+        self.near = near if near and near != (0, 0) else None
+        self.choosing = near is not None
+        self.setWindowTitle("Select Benchmark or Create New" if self.choosing else "Benchmarks")
+        self.stations = [s.copy() for s in project.stations]  # nothing changes in the project until it is accepted
+        self.modified: dict[str, Station] = {}
+        self.chosen: Station | None = None
+        self.search = QLineEdit()
+        self.search.setObjectName("txtSearch")
+        self.search.textEdited.connect(self.find)
+        self.list = QListWidget()
+        self.list.setObjectName("lstBenchmarks")
+        self.list.currentRowChanged.connect(lambda _: self.show_station())
+        self.list.itemDoubleClicked.connect(lambda _: self.finish())
+        self.hide_far = QCheckBox("Nearest benchmarks first (green: within 80 km)")
+        self.hide_far.setObjectName("chkHide")
+        self.hide_far.setChecked(self.near is not None)
+        self.hide_far.setVisible(self.near is not None)
+        self.hide_far.toggled.connect(lambda _: self.fill(self.name()))
+
+        self.group = QGroupBox("Benchmark Metadata")
+        grid = QGridLayout(self.group)
+        self.boxes = {}
+        for column, names in enumerate((("lat", "lon", "height"), ("x", "y", "z"))):
+            for row, name in enumerate(names):
+                label = {"lat": "Latitude [deg]", "lon": "Longitude [deg]", "height": "Height [m]"}
+                box = self.boxes[name] = QLineEdit()
+                box.setObjectName({"height": "txtHeight"}.get(name, f"txt{name.capitalize()}"))
+                box.editingFinished.connect(lambda name=name: self.edited(name))
+                grid.addWidget(QLabel(label.get(name, f"{name.upper()} [m]")), 2 * row, 2 * column)
+                grid.addWidget(box, 2 * row + 1, 2 * column)
+        grid.addWidget(button(">>", "cmdLLA2XYZ", self.from_ellipsoidal, "Compute X, Y, Z"), 3, 1)
+        grid.addWidget(button("<<", "cmdXYZ2LLA", self.from_xyz, "Compute latitude, longitude, height"), 5, 1)
+        grid.addWidget(
+            button("Load a CSRS-PPP result file...", "cmdPPP", self.load_ppp,
+                   "Take the coordinates of the selected station from the .sum file of the CSRS-PPP online service"),
+            6, 0, 1, 3,
+        )
+        delete = button("Delete current Benchmark...", "cmdDeleteBenckmark", self.delete)
+        delete.setVisible(not self.choosing)
+        right = QVBoxLayout()
+        right.addWidget(self.group)
+        right.addStretch(1)
+        right.addWidget(delete)
+        right.addWidget(button("New Benchmark...", "cmdNew", self.create_station))
+        text = "Select Benchmark" if self.choosing else "Save and Exit"
+        right.addWidget(button(text, "cmdSelect", self.finish))
+        left = QVBoxLayout()
+        left.addWidget(QLabel("Search Benchmark"))
+        left.addWidget(self.search)
+        left.addWidget(self.hide_far)
+        left.addWidget(self.list, 1)
+        layout = QHBoxLayout(self)
+        layout.addLayout(left, 1)
+        layout.addLayout(right, 2)
+        self.resize(760, 520)
+        self.fill()
+
+    # ------------------------------------------------------------------- list
+    def fill(self, current=None):
+        sorted_by_distance = self.near is not None and self.hide_far.isChecked()
+        distance = {}
+        if sorted_by_distance:
+            lat, lon = self.near
+            distance = {id(s): geodesic_distance(s.lat, s.lon, lat, lon) / 1000 for s in self.stations}
+        self.stations.sort(key=lambda s: (distance.get(id(s), 0), s.name))
+        texts, colours = [], {}
+        ag_names = {s.name for s in self.project.ag_stations}
+        for row, s in enumerate(self.stations):
+            text = s.name
+            if distance.get(id(s), math.inf) <= NEAR_KM:
+                text, colours[row] = f"{s.name} ({distance[id(s)]:.0f} km)", "green"
+            elif s.name in ag_names:
+                text, colours[row] = f"{s.name} (absolute)", BLUE
+            texts.append(text)
+        names = [s.name for s in self.stations]
+        row = names.index(current) if current in names else 0 if names else None
+        fill_list(self.list, texts, colours=colours, current=row)
+        self.show_station()
+
+    def find(self, text):
+        """Go to the first station whose name starts with the text."""
+        text = text.strip().lower()
+        for row, s in enumerate(self.stations):
+            if text and s.name.lower().startswith(text):
+                self.list.setCurrentRow(row)
+                return
+
+    def station(self) -> Station | None:
+        row = self.list.currentRow()
+        return self.stations[row] if 0 <= row < len(self.stations) else None
+
+    def name(self) -> str:
+        return self.station().name if self.station() else ""
+
+    def show_station(self):
+        s = self.station()
+        self.group.setTitle(f"Benchmark Metadata: {s.name}" if s else "Benchmark Metadata")
+        for name, box in self.boxes.items():
+            decimals = 8 if name in ("lat", "lon") else 3
+            box.setText(f"{getattr(s, name):.{decimals}f}" if s else "")
+            box.setModified(False)
+
+    # ------------------------------------------------------------ coordinates
+    def edited(self, name):
+        if not self.boxes[name].isModified():
+            return
+        self.boxes[name].setModified(False)
+        if name in ("lat", "lon", "height"):
+            self.from_ellipsoidal()
+        else:
+            self.from_xyz()
+
+    def _selected(self) -> bool:
+        if self.station() is None:
+            dialogs.info(self, "No station", "There are no stations in the list. Press New to create a station first.")
+        return self.station() is not None
+
+    def from_ellipsoidal(self):
+        if not self._selected():
+            return
+        texts = [self.boxes[k].text() for k in ("lat", "lon", "height")]
+        lat, lon, height = (number(t) for t in texts)
+        if not (abs(lat) <= 90 and -180 <= lon <= 360 and abs(height) < 1e4):
+            self._not_changed(
+                "Latitude, longitude and height must be numbers (latitude -90 to 90, longitude -180 to 360, height in "
+                f'm). Entered: "{texts[0]}", "{texts[1]}", "{texts[2]}". Nothing was changed.'
+            )
+            return
+        self._update(Station.from_coordinates("", lat, lon, height))
+
+    def from_xyz(self):
+        if not self._selected():
+            return
+        texts = [self.boxes[k].text() for k in ("x", "y", "z")]
+        xyz = [number(t) for t in texts]
+        if not 6.3e6 <= math.hypot(*xyz) <= 6.4e6:
+            self._not_changed(
+                "X, Y and Z must be geocentric coordinates in m (distance to the Earth's centre about 6.37e6 m). "
+                f'Entered: "{texts[0]}", "{texts[1]}", "{texts[2]}". Nothing was changed.'
+            )
+            return
+        self._update(Station.from_coordinates("", *xyz))
+
+    def _not_changed(self, text):
+        self.show_station()  # before the message: losing the focus must not check the text again
+        dialogs.error(self, "Coordinates not changed", text)
+
+    def _update(self, new):
+        s = self.station()
+        s.update_coordinates(new)
+        self.modified[s.name] = s
+        self.show_station()
+
+    def load_ppp(self):
+        from ..io.ppp import read_ppp_summary
+
+        if not self._selected():
+            return
+        path = dialogs.open_file(self, "Choose the CSRS-PPP result file", "CSRS-PPP result (*.sum);;All files (*)")
+        if not path:
+            return
+        try:
+            result = read_ppp_summary(path)
+        except GravitasError as problem:
+            dialogs.error(self, "Coordinates not changed", problem.message)
+            return
+        answer = dialogs.question(
+            self, "Coordinates from CSRS-PPP",
+            f"{result.describe()}\n\nUse these coordinates for station {self.name()}?",
+            ["Use them", "Cancel"], "Cancel",
+        )
+        if answer == "Use them":
+            self._update(Station.from_coordinates("", result.lat, result.lon, result.height))
+
+    # -------------------------------------------------------- new and deleted
+    def create_station(self):
+        name = dialogs.text(self, "New Benchmark", "Enter the new benchmark name:")
+        if name is None:
+            return
+        name = name.strip().lower()
+        if not name or any(c.isspace() for c in name):
+            dialogs.warning(self, "New Benchmark", "Type a name without spaces (4 characters, as in the line files).")
+            return
+        if find_station(self.stations, name) is not None:
+            dialogs.warning(self, "New Benchmark", "The name entered already exists in the database")
+        else:
+            station = Station.from_coordinates(name, 0.0, 0.0, 0.0)
+            self.stations.append(station)
+            self.modified[name] = station
+        self.fill(name)
+
+    def delete(self):
+        if not self._selected():
+            return
+        name = self.name()
+        used = [line.line_name for line in self.project.lines if find_station(line.stations, name) is not None]
+        if used:
+            dialogs.info(
+                self, "Benchmark in use", f"This benchmark is in use in line {used[0]}. Remove it and try again!"
+            )
+            return
+        row = self.list.currentRow()
+        previous = self.project.stations, self.project.ag_stations
+        self.project.stations = [s for s in self.project.stations if s.name != name]
+        self.project.ag_stations = [s for s in self.project.ag_stations if s.name != name]
+        try:
+            self.project.save_database()
+        except GravitasError as problem:
+            self.project.stations, self.project.ag_stations = previous
+            dialogs.error(self, "Benchmark not deleted", problem.message)
+            return
+        self.modified.pop(name, None)
+        self.stations = [s for s in self.stations if s.name != name]
+        self.fill(self.stations[min(row, len(self.stations) - 1)].name if self.stations else None)
+
+    def finish(self):
+        """Write the changes to the project and to its saved lines, and close."""
+        if self.modified:
+            try:
+                with busy():
+                    self.project.update_stations(list(self.modified.values()))
+            except GravitasError as problem:
+                dialogs.error(self, "Benchmarks not saved", problem.message)
+                return
+        if self.choosing and self.station() is not None:
+            self.chosen = find_station(self.project.stations, self.name())
+        self.accept()

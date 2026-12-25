@@ -1,0 +1,160 @@
+"""Pieces shared by all the windows: messages, file dialogs, fonts, lists and tables."""
+
+from __future__ import annotations
+
+import sys
+import traceback
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QFont, QFontDatabase
+from PySide6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QInputDialog,
+    QListWidget,
+    QListWidgetItem,
+    QMessageBox,
+    QPushButton,
+    QWidget,
+)
+
+BLUE = QColor("#0000ff")
+FONTS = ["Arial", "Helvetica", "Liberation Sans", "DejaVu Sans"]
+
+
+class Dialogs:
+    """Every question and message of the program goes through here, so the tests can answer without a screen."""
+
+    def __init__(self):
+        self.last_folder = str(Path.home())
+
+    def _box(self, icon, parent, title, text):
+        box = QMessageBox(icon, title, text, parent=parent)
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        return box
+
+    def info(self, parent, title, text):
+        self._box(QMessageBox.Icon.Information, parent, title, text).exec()
+
+    def warning(self, parent, title, text):
+        self._box(QMessageBox.Icon.Warning, parent, title, text).exec()
+
+    def error(self, parent, title, text):
+        self._box(QMessageBox.Icon.Critical, parent, title, text).exec()
+
+    def question(self, parent, title, text, buttons, default) -> str:
+        """Text of the button that was pressed; closing the window is the default answer."""
+        box = self._box(QMessageBox.Icon.Question, parent, title, text)
+        made = {}
+        for label in buttons:
+            role = QMessageBox.ButtonRole.RejectRole if label == default else QMessageBox.ButtonRole.AcceptRole
+            made[label] = box.addButton(label, role)
+        box.setDefaultButton(made[default])
+        box.setEscapeButton(made[default])
+        box.exec()
+        return next((label for label, button in made.items() if button is box.clickedButton()), default)
+
+    def _remember(self, path):
+        if path:
+            self.last_folder = str(Path(path).parent)
+        return path
+
+    def open_file(self, parent, title, file_filter) -> str:
+        return self._remember(QFileDialog.getOpenFileName(parent, title, self.last_folder, file_filter)[0])
+
+    def save_file(self, parent, title, name, file_filter) -> str:
+        """Path to write, or ''. The extension of the filter is added when the user leaves it out."""
+        start = str(Path(self.last_folder) / name)
+        path = QFileDialog.getSaveFileName(parent, title, start, file_filter)[0]
+        if path and not Path(path).suffix and "*." in file_filter:
+            path += "." + file_filter.split("*.")[1].split(")")[0].split(" ")[0]
+        return self._remember(path)
+
+    def folder(self, parent, title) -> str:
+        path = QFileDialog.getExistingDirectory(parent, title, self.last_folder)
+        if path:
+            self.last_folder = path
+        return path
+
+    def text(self, parent, title, label) -> str | None:
+        value, accepted = QInputDialog.getText(parent, title, label)
+        return value if accepted else None
+
+    def choose(self, parent, title, label, items) -> int | None:
+        """Position of the chosen item of a list, or None."""
+        value, accepted = QInputDialog.getItem(parent, title, label, items, 0, False)
+        return items.index(value) if accepted else None
+
+
+dialogs = Dialogs()
+
+
+def fixed_font() -> QFont:
+    font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+    font.setPointSize(QApplication.font().pointSize())
+    return font
+
+
+def button(text, tag, action, tooltip="") -> QPushButton:
+    """Button whose object name is the tag of the MATLAB control, so that both programs can be compared."""
+    made = QPushButton(text)
+    made.setObjectName(tag)
+    made.setToolTip(tooltip)
+    made.setAutoDefault(False)
+    made.clicked.connect(lambda checked=False: action())
+    return made
+
+
+def fill_list(widget: QListWidget, items, colours=None, backgrounds=None, current=None) -> None:
+    """Fill a list without calling its selection signal. colours and backgrounds: {row: colour}."""
+    widget.blockSignals(True)
+    widget.clear()
+    for row, text in enumerate(items):
+        item = QListWidgetItem(text)
+        if colours and row in colours:
+            item.setForeground(QColor(colours[row]))
+            font = item.font()
+            font.setBold(True)
+            item.setFont(font)
+        if backgrounds and row in backgrounds:
+            item.setBackground(QColor(backgrounds[row]))
+            item.setForeground(QColor("black"))
+        widget.addItem(item)
+    if current is not None and 0 <= current < widget.count():
+        widget.setCurrentRow(current)
+    widget.blockSignals(False)
+
+
+def number(text) -> float:
+    """Number typed by the user, or NaN; a decimal comma is not a number, so 9,8 is never read as 98."""
+    try:
+        return float(str(text).strip()) if "_" not in str(text) else float("nan")
+    except ValueError:
+        return float("nan")
+
+
+class busy:
+    """Wait cursor while something runs; it goes back to normal also after an error."""
+
+    def __enter__(self):
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        QApplication.processEvents()
+
+    def __exit__(self, *_):
+        QApplication.restoreOverrideCursor()
+
+
+def show_unexpected_error(kind, value, trace) -> None:
+    """An error nobody expected: say it with the text that helps to correct it, and keep the program open."""
+    text = "".join(traceback.format_exception(kind, value, trace))
+    print(text, file=sys.stderr)
+    while QApplication.overrideCursor() is not None:
+        QApplication.restoreOverrideCursor()
+    parent = QApplication.activeWindow()
+    dialogs.error(
+        parent if isinstance(parent, QWidget) else None,
+        "Unexpected error",
+        "GRAVITAS found an error it does not know. Please send this text to the authors:\n\n" + text[-1800:],
+    )

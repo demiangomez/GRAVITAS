@@ -16,13 +16,14 @@ dependencies = [
     "scipy>=1.11",
     "openpyxl>=3.1",
     "xlrd>=2.0.1",
+    "xlwt>=1.3.0",
     "matplotlib>=3.8",
     "PySide6-Essentials>=6.9",
 ]
 
 [project.optional-dependencies]
 matlab = ["mat-io>=1.0.2"]
-test = ["pytest>=8", "mat-io>=1.0.2"]
+test = ["pytest>=8", "pytest-qt>=4.4", "mat-io>=1.0.2"]
 
 [project.scripts]
 gravitas = "gravitas_adjust.app:main"
@@ -32,3 +33,6 @@ packages = ["src/gravitas_adjust"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 124

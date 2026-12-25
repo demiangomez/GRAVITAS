@@ -1,0 +1,90 @@
+"""The example network from an empty folder to the solution, only through the windows, as in the user guide."""
+
+import numpy as np
+from conftest import EXAMPLE, LINES, TABLET, control, menu, press
+from PySide6.QtCore import Qt
+
+from gravitas_adjust.gui.adjust import AdjustWindow, solution_rows
+from gravitas_adjust.gui.line_window import LineWindow
+from gravitas_adjust.io.solution import read_solution
+
+
+def test_route(main, answers, dialog_script, tmp_path, qtbot):
+    folder = tmp_path / "example_project"
+    folder.mkdir()
+    dialog_script.append(lambda d: (d.description.setText("GRAVITAS example network"), d.accept()))
+    answers.give(folder, "Yes")
+    menu(main, "mnuSetWorkingFolder")
+    assert main.project.description == "GRAVITAS example network"
+    menu(main, "mnuGravityLine")
+    assert "no gravimeter calibrations" in answers.last("warning", "No gravimeter calibrations")
+
+    menu(main, "mnuAddInstrument")
+    window = main.windows[-1].content
+    for path in sorted((EXAMPLE / "instruments").glob("*.txt")):
+        answers.give(path.stem)
+        press(window, "cmdNew")
+        control(window, "txtCalibration").setPlainText(path.read_text())
+        press(window, "cmdSave")
+    main.windows[-1].close()
+
+    menu(main, "mnuGravityLine")
+    lines = next(w.content for w in main.windows if isinstance(w.content, LineWindow))
+    for name in LINES:
+        answers.give(EXAMPLE / f"{name}.xlsx")
+        press(lines, "cmdLoad")
+        press(lines, "cmdSave")
+        answers.last("info", "Line saved")
+        answers.give("No")
+        press(lines, "cmdNew")
+
+    def load_all(dialog):
+        for row in range(dialog.table.rowCount()):
+            dialog.table.item(row, 7).setCheckState(Qt.CheckState.Checked)
+        press(dialog, "LoadButton")
+
+    for name in TABLET:
+        dialog_script.append(load_all)
+        answers.give(EXAMPLE / f"{name}.xlsx")
+        press(lines, "cmdLoadFromTablet")
+        press(lines, "cmdSave")
+        answers.last("info", "Line saved")
+        answers.give("No")
+        press(lines, "cmdNew")
+    lines.window().close()
+    assert len(main.project.lines) == 8 and len(main.project.stations) == 31
+
+    answers.give(EXAMPLE / "station_coordinates_gnss.txt", "Update 31 stations")
+    menu(main, "mnuUpdateCoordinates")
+    assert answers.last("info", "Coordinates updated").startswith("31 stations updated")
+
+    menu(main, "mnuAbsoluteGravity")
+    absolute = main.windows[-1].content
+    for row in (EXAMPLE / "absolute_gravity_stations.csv").read_text().splitlines()[1:]:
+        name, gravity, uncertainty = row.split(",")
+        available = control(absolute, "lstAllBench")
+        available.setCurrentItem(available.findItems(name, Qt.MatchFlag.MatchExactly)[0])
+        press(absolute, "cmdAdd")
+        control(absolute, "txtAbsGrav").setText(gravity)
+        control(absolute, "txtUncert").setText(uncertainty)
+        press(absolute, "cmdSaveValue")
+    press(absolute, "cmdSave")
+    assert "3 stations" in answers.last("info", "Saved")
+    absolute.window().close()
+
+    menu(main, "mnuAdjust")
+    adjust = next(w.content for w in main.windows if isinstance(w.content, AdjustWindow))
+    press(adjust, "cmdAdjust")
+    rows = {r.station: r for r in solution_rows(adjust.result)}
+    expected = read_solution(EXAMPLE / "expected_solution.txt")
+    assert len(expected) == len(rows) == 31
+    for e in expected:
+        r = rows[e.station]
+        assert abs(r.g - e.g) < 6e-4 and abs(r.sigma - e.sigma) < 6e-4 and abs(r.height - e.height) < 6e-4, e.station
+
+    # a second visit reads the same network from the files
+    before = [np.concatenate(line.deltas) for line in main.project.lines]
+    assert main.open_folder(folder)
+    after = [np.concatenate(line.deltas) for line in main.project.lines]
+    assert all(np.array_equal(a, b, equal_nan=True) for a, b in zip(before, after))
+    assert not [s for s in answers.said if s[0] == "error"]
