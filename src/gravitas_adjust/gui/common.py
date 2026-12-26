@@ -204,6 +204,28 @@ def number(text) -> float:
         return float("nan")
 
 
+def keep_on_screen(window, room=None):
+    """A window that has just been shown fits in the screen, with its title and without going under the taskbar.
+    room: free part of the screen (that of the window when it is not given)."""
+    if room is None:
+        if QApplication.platformName() == "offscreen":  # its screen of 800 x 800 is not real
+            return
+        room = window.screen().availableGeometry()
+    if window.isMaximized() or window.isFullScreen():
+        return
+    frame, inside = window.frameGeometry(), window.geometry()
+    extra_width, extra_height = frame.width() - inside.width(), frame.height() - inside.height()
+    if frame.width() > room.width() or frame.height() > room.height():
+        window.resize(
+            min(inside.width(), room.width() - extra_width), min(inside.height(), room.height() - extra_height)
+        )
+        frame = window.frameGeometry()
+    x = max(room.left(), min(frame.left(), room.left() + room.width() - frame.width()))
+    y = max(room.top(), min(frame.top(), room.top() + room.height() - frame.height()))
+    if (x, y) != (frame.left(), frame.top()):
+        window.move(x, y)
+
+
 class busy:
     """Wait cursor while something runs; it goes back to normal also after an error."""
 

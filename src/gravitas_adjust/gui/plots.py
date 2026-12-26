@@ -9,12 +9,13 @@ from matplotlib import rc_context, rcParamsDefault
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
 from matplotlib.figure import Figure
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QMainWindow
 from scipy.stats import norm
 
 from ..core.distance import geodesic_distance
 from . import theme
+from .common import keep_on_screen
 from .map_view import degree_ticks
 
 STYLES = ("-", "--", ":", "-.")
@@ -36,6 +37,11 @@ class PlotWindow(QMainWindow):
         self.setCentralWidget(self.canvas)
         self.addToolBar(theme.graph_toolbar(self.canvas, self))
         self.resize(*size)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not event.spontaneous():  # after the system has put the frame
+            QTimer.singleShot(0, self, lambda: keep_on_screen(self))
 
 
 # ----------------------------------------------------------------------- lines

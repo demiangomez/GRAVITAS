@@ -14,6 +14,7 @@ from gravitas_adjust.gui.absolute import AbsoluteWindow
 from gravitas_adjust.gui.adjust import AdjustWindow
 from gravitas_adjust.gui.compare import CompareWindow
 from gravitas_adjust.gui.instruments import InstrumentsWindow
+from gravitas_adjust.gui.line_window import LineWindow
 from gravitas_adjust.gui.map_view import project
 from gravitas_adjust.gui.statistics import StatisticsWindow
 from gravitas_adjust.io.project import Project
@@ -528,3 +529,38 @@ def test_no_plot_without_lines(main, answers, tmp_path):
     assert not control(w, "cmdPlot").isEnabled()
     w.plot_line()
     assert not w.plots
+
+
+@pytest.mark.parametrize(
+    "kind", [InstrumentsWindow, LineWindow, AbsoluteWindow, StatisticsWindow, AdjustWindow, CompareWindow]
+)
+def test_window_larger_than_the_screen(example, kind, monkeypatch):
+    """A laptop with the text enlarged (PC with Windows, 1707 x 912 free): the Gravity line
+    window went under the taskbar."""
+    from PySide6.QtCore import QRect
+    from PySide6.QtGui import QFontInfo
+    from PySide6.QtWidgets import QApplication
+
+    from gravitas_adjust.gui import main_window, plots
+
+    window = example.show_window(kind).window()
+    window.resize(2400, 1300)
+    window.move(700, 500)
+    # Windows without a screen has no fonts and its texts are much wider: least width of Adjust 2140, really 1231
+    room = QRect(0, 30, 1366 if QFontInfo(window.font()).family() else 2200, 738)
+    common.keep_on_screen(window, room)
+    assert room.contains(window.frameGeometry())
+    size = window.size()
+    common.keep_on_screen(window, room)  # nothing more to do
+    assert window.size() == size
+
+    # every window does it by itself when it is shown
+    done = []
+    for module in (main_window, plots):
+        monkeypatch.setattr(module, "keep_on_screen", done.append)
+    others = [example, window, plots.PlotWindow("x")]
+    for one in others:
+        one.hide()
+        one.show()
+    QApplication.processEvents()
+    assert all(one in done for one in others)

@@ -33,7 +33,7 @@ from ..io.settings import user_folder
 from . import background, theme
 from .absolute import AbsoluteWindow
 from .adjust import AdjustWindow, std
-from .common import busy, button, dialogs, save_first
+from .common import busy, button, dialogs, keep_on_screen, save_first
 from .compare import CompareWindow
 from .instruments import InstrumentsWindow
 from .line_window import LineWindow
@@ -60,6 +60,11 @@ class ToolWindow(QMainWindow):
         self.setCentralWidget(content)
         self.statusBar()
         self.resize(size)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not event.spontaneous():  # after the system has put the frame
+            QTimer.singleShot(0, self, lambda: keep_on_screen(self))
 
     def can_close(self) -> bool:
         """Nothing is lost by closing: there are no changes, they were saved now, or the user does not want them."""
@@ -138,6 +143,11 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(body)
         body.setFocus()  # no button starts with the frame of the keyboard
         self.resize(940, 640)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not event.spontaneous():  # after the system has put the frame
+            QTimer.singleShot(0, self, lambda: keep_on_screen(self))
 
     def _header(self):
         header = QFrame()
