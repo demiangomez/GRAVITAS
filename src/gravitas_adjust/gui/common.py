@@ -29,6 +29,22 @@ MARK = QColor(theme.SCARLET)  # what has data, absolute stations
 FONTS = ["Arial", "Helvetica", "Liberation Sans", "DejaVu Sans"]  # of the graphs
 
 
+class waiting:
+    """While a window waits for an answer, no window of the program closes.
+
+    Cmd+Q closes the question and then the windows behind it, before the code that asked goes on: it would go on in a
+    window that no longer exists, and the program would stop.
+    """
+
+    questions = 0
+
+    def __enter__(self):
+        waiting.questions += 1
+
+    def __exit__(self, *_):
+        waiting.questions -= 1
+
+
 class Dialogs:
     """Every question and message of the program goes through here, so the tests can answer without a screen."""
 
@@ -44,19 +60,24 @@ class Dialogs:
         box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         return box
 
+    def run(self, dialog) -> int:
+        """Show a window that has to be answered; every dialog of the program is shown here."""
+        with waiting():
+            return dialog.exec()
+
     def tell(self, parent, title, text, careful=False):
         """Something that went well, or that is good to know: a notice that does not stop the work."""
         log.write("notice", title, text)
         notices.tell(parent, title, text, careful)
 
     def info(self, parent, title, text):
-        self._box(QMessageBox.Icon.Information, parent, title, text).exec()
+        self.run(self._box(QMessageBox.Icon.Information, parent, title, text))
 
     def warning(self, parent, title, text):
-        self._box(QMessageBox.Icon.Warning, parent, title, text).exec()
+        self.run(self._box(QMessageBox.Icon.Warning, parent, title, text))
 
     def error(self, parent, title, text):
-        self._box(QMessageBox.Icon.Critical, parent, title, text).exec()
+        self.run(self._box(QMessageBox.Icon.Critical, parent, title, text))
 
     def question(self, parent, title, text, buttons, default) -> str:
         """Text of the button that was pressed; closing the window is the default answer. The first is the main one."""
@@ -67,7 +88,7 @@ class Dialogs:
         theme.make_primary(made[buttons[0]])
         box.setDefaultButton(made[default])
         box.setEscapeButton(made[default])
-        box.exec()
+        self.run(box)
         answer = next((label for label, button in made.items() if button is box.clickedButton()), default)
         log.write("answer", answer)
         return answer
@@ -78,34 +99,41 @@ class Dialogs:
         return path
 
     def open_file(self, parent, title, file_filter) -> str:
-        return self._remember(QFileDialog.getOpenFileName(parent, title, self.last_folder, file_filter)[0])
+        with waiting():
+            path = QFileDialog.getOpenFileName(parent, title, self.last_folder, file_filter)[0]
+        return self._remember(path)
 
     def open_files(self, parent, title, file_filter) -> list[str]:
-        paths = QFileDialog.getOpenFileNames(parent, title, self.last_folder, file_filter)[0]
+        with waiting():
+            paths = QFileDialog.getOpenFileNames(parent, title, self.last_folder, file_filter)[0]
         self._remember(paths[0] if paths else "")
         return paths
 
     def save_file(self, parent, title, name, file_filter) -> str:
         """Path to write, or ''. The extension of the filter is added when the user leaves it out."""
         start = str(Path(self.last_folder) / name)
-        path = QFileDialog.getSaveFileName(parent, title, start, file_filter)[0]
+        with waiting():
+            path = QFileDialog.getSaveFileName(parent, title, start, file_filter)[0]
         if path and not Path(path).suffix and "*." in file_filter:
             path += "." + file_filter.split("*.")[1].split(")")[0].split(" ")[0]
         return self._remember(path)
 
     def folder(self, parent, title) -> str:
-        path = QFileDialog.getExistingDirectory(parent, title, self.last_folder)
+        with waiting():
+            path = QFileDialog.getExistingDirectory(parent, title, self.last_folder)
         if path:
             self.last_folder = path
         return path
 
     def text(self, parent, title, label) -> str | None:
-        value, accepted = QInputDialog.getText(parent, title, label)
+        with waiting():
+            value, accepted = QInputDialog.getText(parent, title, label)
         return value if accepted else None
 
     def choose(self, parent, title, label, items) -> int | None:
         """Position of the chosen item of a list, or None."""
-        value, accepted = QInputDialog.getItem(parent, title, label, items, 0, False)
+        with waiting():
+            value, accepted = QInputDialog.getItem(parent, title, label, items, 0, False)
         return items.index(value) if accepted else None
 
 

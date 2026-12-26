@@ -33,7 +33,7 @@ from ..io.settings import user_folder
 from . import background, theme
 from .absolute import AbsoluteWindow
 from .adjust import AdjustWindow, std
-from .common import busy, button, dialogs, keep_on_screen, save_first
+from .common import busy, button, dialogs, keep_on_screen, save_first, waiting
 from .compare import CompareWindow
 from .instruments import InstrumentsWindow
 from .line_window import LineWindow
@@ -76,7 +76,7 @@ class ToolWindow(QMainWindow):
         return save_first(self, what, self.content.save_all)
 
     def closeEvent(self, event):
-        if not self.can_close():
+        if waiting.questions or not self.can_close():
             event.ignore()
             return
         self.discard = True
@@ -380,7 +380,7 @@ class MainWindow(QMainWindow):
             self.lock = None
 
     def closeEvent(self, event):
-        if not self.windows_can_close():
+        if waiting.questions or not self.windows_can_close():
             event.ignore()
             return
         self.finished = True
@@ -558,7 +558,7 @@ class MainWindow(QMainWindow):
         if answer != "Yes":
             return None
         dialog = ProjectDialog(folder, self)
-        if not dialog.exec():
+        if not dialogs.run(dialog):
             dialogs.warning(
                 self, "No project",
                 "The project was not created (the project window was closed without pressing Save).",
@@ -687,7 +687,7 @@ class MainWindow(QMainWindow):
                 dialogs.error(self, "Adjustment not opened", problem.message)
 
     def edit_stations(self):
-        StationsDialog(self.project, parent=self).exec()
+        dialogs.run(StationsDialog(self.project, parent=self))
 
     def _export(self, path, action) -> bool:
         try:
@@ -767,7 +767,7 @@ class MainWindow(QMainWindow):
                 "Add/Edit gravity line), then their coordinates.",
             )
             return
-        if not CoordinatesDialog(self.project, self).exec():
+        if not dialogs.run(CoordinatesDialog(self.project, self)):
             return
         path = dialogs.open_file(
             self, "Choose the GNSS coordinate file",

@@ -1,5 +1,6 @@
 """Stations, gravimeters, absolute gravity, statistics, adjustment, comparison and the menus."""
 
+import copy
 import shutil
 import zipfile
 
@@ -596,3 +597,19 @@ def test_example_row_of_the_coordinate_window_is_a_good_file(tmp_path):
     path = tmp_path / "file.txt"
     path.write_text(" ".join(FILE_EXAMPLE))
     assert read_coordinate_file(path)[0][0] == FILE_EXAMPLE[0]
+
+
+def test_uncertainties_that_cannot_be_adjusted(example):
+    """The equations have no solution in the numbers of the computer: a message, not an unexpected error."""
+    from gravitas_adjust.core.adjustment import Adjustment
+    from gravitas_adjust.core.errors import GravitasError
+
+    project = example.project
+    adjustment = Adjustment(project.lines, project.stations)
+    adjustment.apriori_sigmas |= {"g101": 2e-6, "g102": 1e5}
+    station = copy.copy(project.ag_stations[0])
+    station.uncertainty = 1e5
+    with pytest.raises(GravitasError) as problem:
+        adjustment.invert([station])
+    assert problem.value.code == "notSolvable"
+    assert f"{station.name} 100000" in problem.value.message and "g101 2e-06" in problem.value.message

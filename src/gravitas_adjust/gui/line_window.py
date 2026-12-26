@@ -83,12 +83,12 @@ class DateDialog(QDialog):
 
 def ask_date(parent, time):
     dialog = DateDialog(time, parent)
-    return dialog.value() if dialog.exec() else None
+    return dialog.value() if dialogs.run(dialog) else None
 
 
 def ask_station(parent, project, near):
     dialog = StationsDialog(project, near, parent)
-    return dialog.chosen if dialog.exec() else None
+    return dialog.chosen if dialogs.run(dialog) else None
 
 
 def line_draft(name, line) -> dict:
@@ -713,7 +713,7 @@ class LineWindow(QWidget):
             dialogs.error(self, "Invalid File", problem.message)
             return
         dialog = TabletDialog(lines, self.line, self)
-        if dialog.exec():
+        if dialogs.run(dialog):
             self.import_file(path, *read_line_file(path, "log4g", dialog.chosen))
 
     def import_file(self, path, sheets, errors, warnings):

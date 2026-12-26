@@ -402,7 +402,7 @@ class AdjustWindow(QWidget):
                 "Press Adjust first (or adjust again after the last change): there is no valid adjustment to save.",
             )
             return
-        SaveDialog(self.result, self).exec()
+        dialogs.run(SaveDialog(self.result, self))
 
 
 def write_loocv(path, results) -> None:

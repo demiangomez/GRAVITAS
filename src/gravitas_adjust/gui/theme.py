@@ -359,6 +359,12 @@ def graph_toolbar(canvas, parent):
         # Customize, which accepts scales that the values cannot have and leaves a graph that fails each time it is drawn
         toolitems = [item for item in NavigationToolbar2QT.toolitems if item[0] not in ("Subplots", "Customize")]
 
+        def save_figure(self, *args):
+            from .common import waiting
+
+            with waiting():  # for the name of the file
+                return super().save_figure(*args)
+
     made = Toolbar(canvas, parent)
     made.setIconSize(QSize(20, 20))
     return made

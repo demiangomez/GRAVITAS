@@ -175,9 +175,12 @@ class Adjustment:
         ag_index = np.array([position[c.name] for c in constraints])
         ag_value = np.array([c.absolute_g for c in constraints], dtype=float)
         ag_weight = 1 / np.array([c.uncertainty for c in constraints], dtype=float) ** 2
-        result = _reweighted_least_squares(
-            design[rows], self.values[rows], 1 / sigma**2, ag_index, ag_value, ag_weight, redundancy
-        )
+        try:
+            result = _reweighted_least_squares(
+                design[rows], self.values[rows], 1 / sigma**2, ag_index, ag_value, ag_weight, redundancy
+            )
+        except np.linalg.LinAlgError:
+            self._cannot_be_solved(constraints, set(self.instrument_of[rows]))
         gravity, gravity_sigma, residual, accepted, observation_sigma = result[:5]
         new.sigma_0, new.chi2_pass, new.iterations, new.log = result[5:]
         new.dof = redundancy
@@ -202,6 +205,18 @@ class Adjustment:
             values = observation_sigma[accepted & (self.instrument_of[rows] == name)]
             new.aposteriori_sigmas[name] = float(np.mean(values)) if len(values) else float("nan")
         return new
+
+    def _cannot_be_solved(self, constraints, instruments) -> None:
+        """The weights are so different that the numbers of the computer do not have digits for all of them."""
+        stations = ", ".join(f"{c.name} {c.uncertainty:g}" for c in constraints)
+        gravimeters = ", ".join(f"{name} {self.apriori_sigmas[name]:.3g}" for name in sorted(instruments))
+        raise GravitasError(
+            "notSolvable",
+            "The network cannot be adjusted because some uncertainties are far too large or too small compared with the "
+            f"others. AG stations (mGal): {stations}. Gravimeters, from the residuals of their lines (mGal): "
+            f"{gravimeters}. AG uncertainties are usually a few microGal (0.002 mGal): correct them in the absolute "
+            "gravity window. For a gravimeter, check the readings and the calibration of its lines.",
+        )
 
     def _check(self, constraints) -> None:
         """Stop with a message that says what to correct, or add a warning."""

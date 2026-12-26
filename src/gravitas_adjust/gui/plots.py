@@ -15,7 +15,7 @@ from scipy.stats import norm
 
 from ..core.distance import geodesic_distance
 from . import theme
-from .common import keep_on_screen
+from .common import keep_on_screen, waiting
 from .map_view import degree_ticks
 
 STYLES = ("-", "--", ":", "-.")
@@ -42,6 +42,12 @@ class PlotWindow(QMainWindow):
         super().showEvent(event)
         if not event.spontaneous():  # after the system has put the frame
             QTimer.singleShot(0, self, lambda: keep_on_screen(self))
+
+    def closeEvent(self, event):
+        if waiting.questions:
+            event.ignore()
+        else:
+            super().closeEvent(event)
 
 
 # ----------------------------------------------------------------------- lines
