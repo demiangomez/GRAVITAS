@@ -13,6 +13,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy import sparse
 from scipy.linalg import cho_factor, cho_solve
+from scipy.linalg.lapack import dpocon
 from scipy.sparse.csgraph import connected_components
 from scipy.stats import chi2
 
@@ -21,6 +22,10 @@ from .station import Station
 
 OUTLIER_LIMIT = 2.5  # times the standard deviation of all the residuals
 MAX_ITERATIONS = 10
+# Reciprocal condition number of the normal equations (each unknown with its own scale). It was above 1e-5 in the real
+# networks and in the example. With one AG station of 3000 mGal it is 4e-14 and the uncertainty is wrong by 0.1 %; with
+# 1e5 mGal it is 1e-16 and the uncertainty is wrong by 44 %, and only some computers stop by themselves.
+WORST_CONDITION = 1e-13
 
 
 def _std(values) -> float:
@@ -271,6 +276,16 @@ class Adjustment:
                 )
 
 
+def _factorize(normal):
+    """Cholesky factorization; LinAlgError also when it exists but the digits of the solution would be lost."""
+    scale = 1 / np.sqrt(np.diag(normal))
+    scaled = normal * scale[:, None] * scale
+    condition, _ = dpocon(cho_factor(scaled, lower=True)[0], np.abs(scaled).sum(axis=0).max(), uplo="L")
+    if not condition > WORST_CONDITION:
+        raise np.linalg.LinAlgError(f"reciprocal condition number {condition:.1e}")
+    return cho_factor(normal, lower=True)
+
+
 def _reweighted_least_squares(design, data, weight, ag_index, ag_value, ag_weight, dof):
     """Least squares with weighted constraints; the weights of outliers are reduced until the chi-square test passes."""
     apriori_weight = weight
@@ -286,7 +301,7 @@ def _reweighted_least_squares(design, data, weight, ag_index, ag_value, ag_weigh
         right = design.T @ (weight * data)
         np.add.at(normal, (ag_index, ag_index), ag_weight)
         np.add.at(right, ag_index, ag_weight * ag_reduced)
-        factorization = cho_factor(normal, lower=True)
+        factorization = _factorize(normal)
         solution = cho_solve(factorization, right)
         residual = data - design @ solution
         ag_residual = ag_reduced - solution[ag_index]
@@ -311,7 +326,7 @@ def _reweighted_least_squares(design, data, weight, ag_index, ag_value, ag_weigh
     if not passed:
         normal = (design.T @ design.multiply(weight[:, None]).tocsr()).toarray()
         np.add.at(normal, (ag_index, ag_index), ag_weight)
-        factorization = cho_factor(normal, lower=True)
+        factorization = _factorize(normal)
         used_weight = weight
     covariance = np.diag(cho_solve(factorization, np.eye(n)))
     if passed:

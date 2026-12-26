@@ -599,17 +599,23 @@ def test_example_row_of_the_coordinate_window_is_a_good_file(tmp_path):
     assert read_coordinate_file(path)[0][0] == FILE_EXAMPLE[0]
 
 
-def test_uncertainties_that_cannot_be_adjusted(example):
-    """The equations have no solution in the numbers of the computer: a message, not an unexpected error."""
+@pytest.mark.parametrize("sigmas", [{}, {"g101": 2e-6, "g102": 1e5}])
+def test_uncertainties_that_cannot_be_adjusted(example, sigmas):
+    """The numbers of the computer do not have digits for them: a message, not wrong values or an unexpected error."""
     from gravitas_adjust.core.adjustment import Adjustment
     from gravitas_adjust.core.errors import GravitasError
 
     project = example.project
     adjustment = Adjustment(project.lines, project.stations)
-    adjustment.apriori_sigmas |= {"g101": 2e-6, "g102": 1e5}
+    adjustment.apriori_sigmas |= sigmas
     station = copy.copy(project.ag_stations[0])
     station.uncertainty = 1e5
     with pytest.raises(GravitasError) as problem:
         adjustment.invert([station])
     assert problem.value.code == "notSolvable"
-    assert f"{station.name} 100000" in problem.value.message and "g101 2e-06" in problem.value.message
+    assert f"{station.name} 100000" in problem.value.message and "g101 " in problem.value.message
+    station.uncertainty = 100.0  # large, but the result is good: the only AG station keeps its own uncertainty
+    if not sigmas:
+        result = adjustment.invert([station])
+        row = [s.name for s in result.stations].index(station.name)
+        assert result.gravity_sigma[row] == pytest.approx(100 * result.sigma_0, rel=1e-5)
