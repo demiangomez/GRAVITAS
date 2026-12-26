@@ -321,8 +321,9 @@ def step():
     # before the action, which may open a window that waits for its answer; slowly while the program works
     QTimer.singleShot(20 if background.running() else 0, step)
     faulthandler.dump_traceback_later(120, exit=True, file=stuck)
-    if count % 500 == 0 and count != checked[0]:
-        checked[0] = count
+    # not while the program saves: the copy of the folder would be of the middle of a change
+    if count // 500 != checked[0] and not background.running():
+        checked[0] = count // 500
         check()
     modal = QApplication.activeModalWidget()
     cursor = QApplication.overrideCursor()
