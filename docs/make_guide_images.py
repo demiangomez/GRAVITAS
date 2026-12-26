@@ -126,6 +126,7 @@ def main():
     lines.window().close()
 
     answers.give(EXAMPLE / "station_coordinates_gnss.txt", "Update 60 stations")
+    scripts.append(lambda dialog: press(dialog, "cmdChooseFile"))
     window.update_coordinates()
     notices.notices.tell(window, *answers.said[-1][1:])
     picture(window, "08_coordinates_updated.png")

@@ -53,6 +53,7 @@ def test_route(main, answers, dialog_script, tmp_path, qtbot):
     assert len(main.project.lines) == 16 and len(main.project.stations) == 60
 
     answers.give(EXAMPLE / "station_coordinates_gnss.txt", "Update 60 stations")
+    dialog_script.append(lambda d: press(d, "cmdChooseFile"))
     menu(main, "mnuUpdateCoordinates")
     assert answers.last("notice", "Coordinates updated").startswith("60 stations updated")
 

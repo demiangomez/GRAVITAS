@@ -70,7 +70,7 @@ def test_bell_counts_and_shows(main, told):
     bell.show()
     for k in range(3):
         common.dialogs.tell(main, f"Title {k}", "text", careful=k == 1)
-    assert bell.text() == "3"
+    assert bell.text() == "3" and bell.toolTip() == "Notifications (3 unread)"
     bell.click()
     text = bell.list_window.findChild(QPlainTextEdit, "txtNotices").toPlainText()
     assert text.index("Title 2") < text.index("ATTENTION: Title 1") < text.index("Title 0") and bell.text() == ""

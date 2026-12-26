@@ -22,7 +22,7 @@ from gravitas_adjust.gui.adjust import AdjustWindow
 from gravitas_adjust.gui.common import fill_list
 from gravitas_adjust.gui.compare import CompareWindow
 from gravitas_adjust.gui.line_window import FIRST_READING, LineWindow
-from gravitas_adjust.gui.stations import StationsDialog
+from gravitas_adjust.gui.stations import CoordinatesDialog, StationsDialog
 from gravitas_adjust.gui.statistics import StatisticsWindow
 from gravitas_adjust.gui.tablet import TabletDialog, tablet_lines
 from gravitas_adjust.io.line_file import tablet_line_table
@@ -229,11 +229,22 @@ def calls(path, names) -> list[str]:
     return [n for f in found if (n := getattr(f, "attr", getattr(f, "id", ""))) in names]
 
 
+def only_to_read(many) -> dict:
+    """Tables that are a drawing of a file: nothing in them can be chosen or changed."""
+    table = CoordinatesDialog(many.project, many).table
+    assert table.selectionMode() == QAbstractItemView.SelectionMode.NoSelection
+    assert table.editTriggers() == QAbstractItemView.EditTrigger.NoEditTriggers
+    assert table.focusPolicy() == Qt.FocusPolicy.NoFocus
+    return {"stations.py": 1}
+
+
 def test_no_list_is_forgotten(many, answers):
-    """Every list and table written in the program is in one of the windows clicked above."""
+    """Every list and table written in the program is in one of the windows clicked above, or is only to read."""
     kinds = ("QListWidget", "QTableWidget", "QTreeWidget", "QListView", "QTableView", "QTreeView")
     written = {path.name: n for path in GUI.glob("*.py") if (n := len(calls(path, kinds)))}
     clicked = {file: sum(len(boxes(make(many, answers))) for make in makes) for file, makes in WINDOWS.items()}
+    for file, n in only_to_read(many).items():
+        clicked[file] += n
     assert written == clicked
 
 

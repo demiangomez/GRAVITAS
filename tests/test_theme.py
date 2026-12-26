@@ -89,7 +89,7 @@ def test_line_table_headers_are_complete(example, answers, points):
 def test_large_buttons(main, saved_example):
     tasks = [t for t in main.findChildren(QToolButton) if t.objectName().startswith("task_")]
     assert len(tasks) == 8
-    assert [t.text() for t in tasks if t.isEnabled()] == ["Compare\ntwo solutions"]
+    assert [t.text() for t in tasks if t.isEnabled()] == ["Compare two solutions"]
     assert main.numbers["lines"].value.text() == "–"
     assert main.open_folder(saved_example)
     assert all(t.isEnabled() for t in tasks)
@@ -219,17 +219,16 @@ def test_main_button_of_a_message_is_scarlet(qapp):
 
 
 def test_texts_of_the_large_buttons_fit(main):
-    """Two lines in every button (otherwise they are at different heights), with room at the sides."""
+    """One line in every button (otherwise they are at different heights), with room at the sides."""
     from PySide6.QtGui import QFontInfo
     from PySide6.QtWidgets import QToolButton
 
     tasks = [b for b in main.findChildren(QToolButton) if b.objectName().startswith("task_")]
     assert len(tasks) == 8
-    assert all(task.text().count("\n") == 1 for task in tasks)
+    assert all("\n" not in task.text() for task in tasks)
     if not QFontInfo(tasks[0].font()).family():
         pytest.skip("Windows without a screen has no fonts: the widths are not the real ones (measured on a real screen)")
     for task in tasks:
-        lines = task.text().split("\n")
-        widest = max(task.fontMetrics().horizontalAdvance(line) for line in lines)
+        widest = task.fontMetrics().horizontalAdvance(task.text())
         assert widest + 24 <= task.width(), (task.text(), widest, task.width())
     assert max(t.width() for t in tasks) - min(t.width() for t in tasks) <= 1

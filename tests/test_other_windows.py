@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 import xlrd
 from conftest import EXAMPLE, control, menu, press
+from PySide6.QtWidgets import QApplication, QLabel, QTableWidget
 
 from gravitas_adjust.core.station import find_station
 from gravitas_adjust.gui import common
@@ -303,7 +304,8 @@ def test_empty_project(main, answers, dialog_script, tmp_path):
     answers.give("Yes")
     assert main.open_folder(tmp_path)
     for tag, title in (("mnuAdjust", "No lines"), ("cmdLineStats", "No lines"), ("mnuExportDatabase", "No stations"),
-                       ("mnuInstDrifts", "No gravimeter calibrations"), ("mnuAbsoluteGravity", "No stations")):
+                       ("mnuInstDrifts", "No gravimeter calibrations"), ("mnuAbsoluteGravity", "No stations"),
+                       ("mnuUpdateCoordinates", "No stations")):
         menu(main, tag)
         assert answers.said[-1][1] == title
 
@@ -564,3 +566,33 @@ def test_window_larger_than_the_screen(example, kind, monkeypatch):
         one.show()
     QApplication.processEvents()
     assert all(one in done for one in others)
+
+
+def test_window_of_the_coordinate_file(example, answers, dialog_script):
+    """It says how the file must be before the window of the system, and it can be left without choosing a file."""
+    seen = []
+
+    def look(dialog):
+        QApplication.processEvents()
+        table = dialog.findChild(QTableWidget)
+        assert table.verticalScrollBar().maximum() == 0 and table.horizontalScrollBar().maximum() == 0
+        seen.append(" ".join(label.text() for label in dialog.findChildren(QLabel)))
+        press(dialog, "cmdCancel")
+
+    dialog_script.append(look)
+    menu(example, "mnuUpdateCoordinates")  # no file is asked: "answers" would fail
+    assert "All the stations of this project already have a height" in seen[0]
+    assert "The file must have one station per line" in seen[0]
+    example.project.stations[0].height = 0.0
+    dialog_script.append(look)
+    control(example, "task_mnuUpdateCoordinates").click()
+    assert "1 of the 60 stations of this project has no height yet." in seen[1]
+
+
+def test_example_row_of_the_coordinate_window_is_a_good_file(tmp_path):
+    from gravitas_adjust.core.coordinates import read_coordinate_file
+    from gravitas_adjust.gui.stations import FILE_EXAMPLE
+
+    path = tmp_path / "file.txt"
+    path.write_text(" ".join(FILE_EXAMPLE))
+    assert read_coordinate_file(path)[0][0] == FILE_EXAMPLE[0]

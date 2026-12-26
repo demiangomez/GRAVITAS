@@ -64,7 +64,7 @@ A new project has no stations: they are created when the first lines are importe
 - A project is open in one GRAVITAS at a time (file `in_use.lock`), so two people do not write in the same project of a shared folder.
 - If a line was changed and saved in another window (for example **Line Statistics**) after you opened it, GRAVITAS asks before it replaces that version.
 
-**Notices.** What went well, or is good to know, appears for some seconds at the bottom of the window and does not stop the work. The bell of the main window keeps the notices of the session. GRAVITAS opens a message window only for errors, questions and what needs your attention.
+**Notifications.** What went well, or is good to know, appears for some seconds at the bottom of the window and does not stop the work. The bell of the main window keeps the notifications until you close GRAVITAS. GRAVITAS opens a message window only for errors, questions and what needs your attention.
 
 **Long work.** While GRAVITAS adjusts, runs a LOOCV, opens or imports a project or downloads a file, a small window shows the progress; press **Cancel**, where there is one, to stop it.
 
@@ -129,10 +129,10 @@ The stations are created from the lines, with the latitude and longitude of the 
 There are three ways to enter or correct coordinates:
 
 - **Lines > Benchmarks > Add/Edit/Remove benchmarks...**: edit one station. Type latitude, longitude and height (or geocentric X, Y, Z) and press **Save and Exit** to write the change to the database and to every line that uses the station. GRAVITAS rejects text and values out of range and shows the stored values again.
-- **Tools > Update station coordinates from a text file (X, Y, Z)...**, or the button **Load station coordinates from file** of the main window: update many stations at once (Section 10).
+- **Tools > Update station coordinates from a text file (X, Y, Z)...**, or the button **Station coordinates** of the main window: update many stations at once (Section 10).
 - **Load CSRS-PPP results...**, in the same window: takes the coordinates from the results of the CSRS-PPP online service of Natural Resources Canada. Choose the `.zip` files as the service sends them (or the `.sum` file inside each one). One file is used for the selected station. With several files, each one goes to the station whose name is the marker of the observations or the name of the file. GRAVITAS shows how much each station moves and asks before it uses the coordinates. It leaves out, and names, the results that match no station, two results of the same station, and those more than 2 km away from the station.
 
-  The frame (for example IGS20) and the epoch of the coordinates are kept with the station. GRAVITAS gives a notice when the stations have coordinates in different frames, or of epochs more than one year apart. Use the same frame for all of them if you can; a difference of 1 cm in the height is 0.003 mGal in the gravity (free-air gradient, 0.3086 mGal/m).
+  The frame (for example IGS20) and the epoch of the coordinates are kept with the station. GRAVITAS gives a notification when the stations have coordinates in different frames, or of epochs more than one year apart. Use the same frame for all of them if you can; a difference of 1 cm in the height is 0.003 mGal in the gravity (free-air gradient, 0.3086 mGal/m).
 
 A station can be deleted only when no line uses it. **Lines > Benchmarks > Output benchmarks with no height** writes a KML file with the stations that still have no height.
 
@@ -226,11 +226,17 @@ GRAVITAS writes nothing, and explains why, when a station has no latitude or lon
 
 **Figures** draws a histogram and a map of the gravity differences, the differences of gravity, uncertainty and anomalies station by station, and maps of the uncertainty of both solutions. The differences use the stations present in both solutions; the two uncertainty maps show every station of each solution, with the same map extent and colour scale, so you can see how the network grew or shrank. **Save table...** writes the differences of every station to a CSV file.
 
-**Update station coordinates from a text file (X, Y, Z).** **Tools > Update station coordinates from a text file (X, Y, Z)...** updates many stations at once, for example after a GNSS campaign. The file has one station per line, with columns separated by spaces: station name in column 1 and geocentric X, Y, Z (m) in columns 3, 4 and 5 (other columns are ignored):
+**Update station coordinates from a text file (X, Y, Z).** **Tools > Update station coordinates from a text file (X, Y, Z)...**, or the button **Station coordinates** of the main window, updates many stations at once, for example after a GNSS campaign. A window shows how the file must be; press **Choose file...** to select it. Load the lines first: the stations of the project are created from them.
+
+The file must have one station per line, with columns separated by spaces: station name in column 1 and geocentric X, Y, Z (m) in columns 3, 4 and 5 (other columns are ignored):
 
 ```text
 sy05 2026 614765.6760 -4841473.3168 4093095.7842
 ```
+
+- The file has no header. If one line has an error, the whole file is rejected and the message gives the number of the line.
+- Column 2 can hold anything, for example the year, but it cannot be missing.
+- Capital and small letters are the same in the names: SY05 is the station sy05.
 
 GRAVITAS compares the file with the project and lists what it will do before it changes anything:
 
@@ -320,11 +326,11 @@ The folder `example_project/lines` now has 16 files.
 
 The line files carry the latitude and longitude of each station but no height. The heights come from the GNSS file:
 
-1. Choose **Tools > Update station coordinates from a text file (X, Y, Z)...** and select `gravitas_example/station_coordinates_gnss.txt`.
+1. Press **Station coordinates** in the main window, then **Choose file...**, and select `gravitas_example/station_coordinates_gnss.txt`.
 2. GRAVITAS compares the file with the project and lists what it will change: 60 stations to update. Press **Update 60 stations**.
-3. A notice at the bottom of the window confirms the update (Fig. 8), and the bell at the top keeps it. The new coordinates are saved in `project.json` and in every line that uses each station.
+3. A notification at the bottom of the window confirms the update (Fig. 8), and the bell at the top keeps it. The new coordinates are saved in `project.json` and in every line that uses each station.
 
-![Notice after the coordinate update.](user_guide_images/08_coordinates_updated.png){width=60%}
+![Notification after the coordinate update.](user_guide_images/08_coordinates_updated.png){width=60%}
 
 The heights are ellipsoidal heights (WGS84), the heights given by GNSS.
 
@@ -418,9 +424,9 @@ When a file is loaded, GRAVITAS shows one box with the points to check, grouped 
 | Damaged project files | a file of the project cannot be read | use the previous version that GRAVITAS offers, or put back your own copy (Section 2) |
 | The project ... is open in GRAVITAS on the computer ... | another person, or another window of the program, has the project open | close it there first (Section 2) |
 | Line ... was changed and saved in another window | the same line was open in two windows | **Cancel** keeps the version saved in the project; **Save this one** replaces it (Section 2) |
-| The project changed (notice) | the project changed after the adjustment window was opened | close the adjustment window and open it again |
+| The project changed (notification) | the project changed after the adjustment window was opened | close the adjustment window and open it again |
 | ... is not a usable CSRS-PPP result | the file is not a result of the service, is incomplete, or is a kinematic solution | choose the `.zip` that the service sends, or process the station again in static mode (Section 5) |
-| Coordinates in different frames or epochs (notice) | the stations have results of CSRS-PPP in different frames, or of different years | process the older observations again if you need all of them in one frame (Section 5) |
+| Coordinates in different frames or epochs (notification) | the stations have results of CSRS-PPP in different frames, or of different years | process the older observations again if you need all of them in one frame (Section 5) |
 
 ## References
 

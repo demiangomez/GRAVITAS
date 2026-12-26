@@ -4,15 +4,20 @@ from __future__ import annotations
 
 import math
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QCheckBox,
     QDialog,
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QListWidget,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
 )
 
@@ -28,6 +33,9 @@ NEAR_KM = 80
 FAR = 2000.0  # m, the limit of the update from a text file (core.coordinates)
 ONE_YEAR = 1.0  # between the epochs of two stations: they were measured in different campaigns
 MOST = 12  # rows shown in a message
+NO_HEIGHT = 0.01  # m, a height up to this one is not known yet (core.coordinates)
+FILE_COLUMNS = ("1. Station", "2. Not used", "3. X (m)", "4. Y (m)", "5. Z (m)")
+FILE_EXAMPLE = ("sy05", "2026", "614765.6760", "-4841473.3168", "4093095.7842")  # of the example network
 
 
 def known(station) -> bool:
@@ -387,3 +395,62 @@ class StationsDialog(QDialog):
         if self.choosing and self.station() is not None:
             self.chosen = find_station(self.project.stations, self.name())
         self.accept()
+
+
+class CoordinatesDialog(QDialog):
+    """How the file with the coordinates of many stations must be, before the window of the system asks for it."""
+
+    def __init__(self, project, parent):
+        super().__init__(parent)
+        self.setWindowTitle("GRAVITAS - Station coordinates")
+        self.table = self._example()
+        rules = QLabel(
+            "X, Y and Z are geocentric. Stations that already have a height are not changed. You will see the list of "
+            "changes before anything is saved."
+        )
+        rules.setProperty("role", "secondary")
+        state = QLabel(self.missing_heights(project.stations))
+        form = QLabel("The file must have one station per line and no header, with the columns separated by spaces:")
+        for label in (state, form, rules):
+            label.setWordWrap(True)
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        buttons.addWidget(button("Cancel", "cmdCancel", self.reject))
+        choose = button("Choose file...", "cmdChooseFile", self.accept, primary=True)
+        choose.setDefault(True)
+        buttons.addWidget(choose)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 20, 24, 20)
+        layout.setSpacing(12)
+        layout.addWidget(theme.section("Load the coordinates of many stations from one text file"))
+        for part in (state, form, self.table, rules):
+            layout.addWidget(part)
+        layout.addSpacing(6)
+        layout.addLayout(buttons)
+        self.setFixedWidth(640)
+        choose.setFocus()
+
+    @staticmethod
+    def missing_heights(stations) -> str:
+        missing, n = sum(abs(s.height) <= NO_HEIGHT for s in stations), len(stations)
+        if not missing:
+            return "All the stations of this project already have a height, so a file would not change any of them."
+        return f"{missing} of the {n} stations of this project {'has' if missing == 1 else 'have'} no height yet."
+
+    @staticmethod
+    def _example() -> QTableWidget:
+        table = QTableWidget(2, len(FILE_COLUMNS))
+        table.setHorizontalHeaderLabels(FILE_COLUMNS)
+        for column, text in enumerate(FILE_EXAMPLE):
+            table.setItem(0, column, QTableWidgetItem(text))
+            table.setItem(1, column, QTableWidgetItem("..."))
+        table.setObjectName("tblFileExample")
+        table.setAccessibleName("Example of the file")
+        table.verticalHeader().hide()
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        table.resizeRowsToContents()
+        table.setFixedHeight(table.horizontalHeader().sizeHint().height() + table.verticalHeader().length() + 14)
+        return table

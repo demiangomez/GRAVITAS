@@ -39,7 +39,7 @@ from .instruments import InstrumentsWindow
 from .line_window import LineWindow
 from .notices import NoticeButton, notices
 from .plots import PlotWindow, histogram
-from .stations import StationsDialog
+from .stations import CoordinatesDialog, StationsDialog
 from .statistics import StatisticsWindow, network_of
 
 
@@ -227,20 +227,20 @@ class MainWindow(QMainWindow):
 
     def _tasks(self):
         """Large buttons for the menus used most, in the order of the work. Each one is the same action as its menu.
-        All the texts have two lines, so that the drawings and the texts are at the same height."""
+        All the texts have one line, so that the drawings and the texts are at the same height."""
         grid = QGridLayout()
         grid.setSpacing(14)
         self.project_tasks = []
         for k, (text, drawing, tag, needs_project) in enumerate(
             (
-                ("Add or edit\ngravimeters", "gravimeter", "mnuAddInstrument", True),
-                ("Add or edit\ngravity lines", "line", "mnuGravityLine", True),
-                ("Load station\ncoordinates from file", "coordinates", "mnuUpdateCoordinates", True),
-                ("Enter absolute\ngravity values", "absolute", "mnuAbsoluteGravity", True),
-                ("Adjust the\ngravity network", "adjust", "mnuAdjust", True),
-                ("View line\nstatistics", "statistics", "cmdLineStats", True),
-                ("Add or edit\nbenchmarks", "station", "mnuAddEditRemoveBenchmark", True),
-                ("Compare\ntwo solutions", "compare", "mnuCompareSolutions", False),
+                ("Gravimeters", "gravimeter", "mnuAddInstrument", True),
+                ("Gravity lines", "line", "mnuGravityLine", True),
+                ("Station coordinates", "coordinates", "mnuUpdateCoordinates", True),
+                ("Absolute gravity", "absolute", "mnuAbsoluteGravity", True),
+                ("Network adjustment", "adjust", "mnuAdjust", True),
+                ("Line statistics", "statistics", "cmdLineStats", True),
+                ("Benchmarks", "station", "mnuAddEditRemoveBenchmark", True),
+                ("Compare two solutions", "compare", "mnuCompareSolutions", False),
             )
         ):
             action = self.findChild(QAction, tag)
@@ -759,6 +759,15 @@ class MainWindow(QMainWindow):
                 "Open a project first (Folders > Set working folder): the coordinates are updated in the project "
                 "database and lines.",
             )
+            return
+        if not self.project.stations:
+            dialogs.error(
+                self, "No stations",
+                "This project has no stations yet: they are created when lines are loaded. Load the lines first (Lines > "
+                "Add/Edit gravity line), then their coordinates.",
+            )
+            return
+        if not CoordinatesDialog(self.project, self).exec():
             return
         path = dialogs.open_file(
             self, "Choose the GNSS coordinate file",

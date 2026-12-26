@@ -109,7 +109,7 @@ class NoticeButton(QToolButton):
         self.setIcon(theme.icon("bell", 22, theme.CARD))
         self.setIconSize(QSize(22, 22))
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.setAccessibleName("Notices")
+        self.setAccessibleName("Notifications")
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.clicked.connect(lambda checked=False: self.show_list())
         notices.changed.connect(self.refresh)
@@ -119,7 +119,7 @@ class NoticeButton(QToolButton):
     def refresh(self):
         n = self.notices.unread
         self.setText(str(n) if n else "")
-        self.setToolTip(f"Notices of this session ({n} not read)" if n else "Notices of this session")
+        self.setToolTip(f"Notifications ({n} unread)" if n else "Notifications")
 
     def show_list(self):
         if self.list_window is not None:
@@ -134,13 +134,13 @@ class NoticeList(QDialog):
     def __init__(self, notices, parent):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.setWindowTitle("GRAVITAS - Notices")
+        self.setWindowTitle("GRAVITAS - Notifications")
         text = QPlainTextEdit(
             "\n\n".join(
                 f"{time:%H:%M}   {'ATTENTION: ' if careful else ''}{title}\n{text}"
                 for time, title, text, careful in reversed(notices.kept)
             )
-            or "There are no notices in this session."
+            or "No notifications yet."
         )
         text.setObjectName("txtNotices")
         text.setReadOnly(True)
