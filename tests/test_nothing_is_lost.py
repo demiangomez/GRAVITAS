@@ -1,14 +1,15 @@
 """Accidents: closing with changes, a program that is stopped, a full disk, damaged files, a project opened twice."""
 
+import contextlib
 import errno
 import os
 import shutil
-import signal
 import subprocess
 import sys
 import time
 from pathlib import Path
 
+import psutil
 import pytest
 from conftest import EXAMPLE, control, press
 from PySide6.QtWidgets import QDialog
@@ -199,7 +200,13 @@ application.exec()
 
 
 def kill(process):
-    process.kill() if sys.platform == "win32" else os.kill(process.pid, signal.SIGKILL)
+    """Stop the program at once. On Windows python.exe of an environment only starts the real one, which lived some
+    moments more with the project open (1 of 60 times on a real computer)."""
+    family = [*psutil.Process(process.pid).children(recursive=True), process]
+    for one in family:
+        with contextlib.suppress(psutil.NoSuchProcess):
+            one.kill()
+    psutil.wait_procs(family[:-1], timeout=20)
     process.wait()
 
 
