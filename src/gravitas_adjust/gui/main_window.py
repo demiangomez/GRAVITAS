@@ -216,20 +216,21 @@ class MainWindow(QMainWindow):
         self.folder_label.setToolTip(f"{folder}\n{description}" if description else folder)
 
     def _tasks(self):
-        """Large buttons for the menus used most, in the order of the work. Each one is the same action as its menu."""
+        """Large buttons for the menus used most, in the order of the work. Each one is the same action as its menu.
+        All the texts have two lines, so that the drawings and the texts are at the same height."""
         grid = QGridLayout()
         grid.setSpacing(14)
         self.project_tasks = []
         for k, (text, drawing, tag, needs_project) in enumerate(
             (
-                ("Gravimeters", "gravimeter", "mnuAddInstrument", True),
-                ("Gravity lines", "line", "mnuGravityLine", True),
-                ("Station coordinates", "coordinates", "mnuUpdateCoordinates", True),
-                ("Absolute gravity", "absolute", "mnuAbsoluteGravity", True),
-                ("Network adjustment", "adjust", "mnuAdjust", True),
-                ("Line statistics", "statistics", "cmdLineStats", True),
-                ("Benchmarks", "station", "mnuAddEditRemoveBenchmark", True),
-                ("Compare two solutions", "compare", "mnuCompareSolutions", False),
+                ("Add or edit\ngravimeters", "gravimeter", "mnuAddInstrument", True),
+                ("Add or edit\ngravity lines", "line", "mnuGravityLine", True),
+                ("Load station\ncoordinates from file", "coordinates", "mnuUpdateCoordinates", True),
+                ("Enter absolute\ngravity values", "absolute", "mnuAbsoluteGravity", True),
+                ("Adjust the\ngravity network", "adjust", "mnuAdjust", True),
+                ("View line\nstatistics", "statistics", "cmdLineStats", True),
+                ("Add or edit\nbenchmarks", "station", "mnuAddEditRemoveBenchmark", True),
+                ("Compare\ntwo solutions", "compare", "mnuCompareSolutions", False),
             )
         ):
             action = self.findChild(QAction, tag)

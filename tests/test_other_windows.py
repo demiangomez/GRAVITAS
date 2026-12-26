@@ -498,3 +498,33 @@ def test_clicks_wait_while_a_window_is_made(example, monkeypatch):
     menu(example, "mnuCompareSolutions")
     assert not example.windows and example.show_window(AbsoluteWindow) is None
     example._closed(window)  # late: the numbers of the main window may not exist any more
+
+
+@pytest.mark.parametrize("way", ["button", "double click"])
+def test_plot_of_the_selected_line(example, way):
+    """Plot line and the double click do the same: the graph of the option, for the line that is selected."""
+    w = example.show_window(StatisticsWindow)
+    w.line_list.setCurrentRow(3)
+    titles = {}
+    for option in ("optDeltas", "optTime", "optCompare"):
+        before = [axes.get_title() for axes in w.plots[3].figure.axes] if w.plots else None
+        control(w, option).click()
+        if before is not None:  # the option alone changes nothing
+            assert [axes.get_title() for axes in w.plots[3].figure.axes] == before
+        if way == "button":
+            press(w, "cmdPlot")
+        else:
+            w.line_list.itemDoubleClicked.emit(w.line_list.currentItem())
+        assert list(w.plots) == [3] and w.plots[3].isVisible()
+        titles[option] = [axes.get_title() for axes in w.plots[3].figure.axes]
+    assert titles["optDeltas"][0].startswith("Deltas and Residuals")
+    assert all(text.startswith("Observations") for text in titles["optTime"])
+    assert titles["optCompare"] == ["Instruments Delta Comparison"]
+
+
+def test_no_plot_without_lines(main, answers, tmp_path):
+    main.project = Project.create(tmp_path / "empty", "Empty")
+    w = StatisticsWindow(main)
+    assert not control(w, "cmdPlot").isEnabled()
+    w.plot_line()
+    assert not w.plots

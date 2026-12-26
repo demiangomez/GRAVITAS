@@ -129,7 +129,7 @@ The stations are created from the lines, with the latitude and longitude of the 
 There are three ways to enter or correct coordinates:
 
 - **Lines > Benchmarks > Add/Edit/Remove benchmarks...**: edit one station. Type latitude, longitude and height (or geocentric X, Y, Z) and press **Save and Exit** to write the change to the database and to every line that uses the station. GRAVITAS rejects text and values out of range and shows the stored values again.
-- **Tools > Update station coordinates from a text file (X, Y, Z)...**: update many stations at once (Section 10).
+- **Tools > Update station coordinates from a text file (X, Y, Z)...**, or the button **Load station coordinates from file** of the main window: update many stations at once (Section 10).
 - **Load CSRS-PPP results...**, in the same window: takes the coordinates from the results of the CSRS-PPP online service of Natural Resources Canada. Choose the `.zip` files as the service sends them (or the `.sum` file inside each one). One file is used for the selected station. With several files, each one goes to the station whose name is the marker of the observations or the name of the file. GRAVITAS shows how much each station moves and asks before it uses the coordinates. It leaves out, and names, the results that match no station, two results of the same station, and those more than 2 km away from the station.
 
   The frame (for example IGS20) and the epoch of the coordinates are kept with the station. GRAVITAS gives a notice when the stations have coordinates in different frames, or of epochs more than one year apart. Use the same frame for all of them if you can; a difference of 1 cm in the height is 0.003 mGal in the gravity (free-air gradient, 0.3086 mGal/m).

@@ -89,7 +89,7 @@ def test_line_table_headers_are_complete(example, answers, points):
 def test_large_buttons(main, saved_example):
     tasks = [t for t in main.findChildren(QToolButton) if t.objectName().startswith("task_")]
     assert len(tasks) == 8
-    assert [t.text() for t in tasks if t.isEnabled()] == ["Compare two solutions"]
+    assert [t.text() for t in tasks if t.isEnabled()] == ["Compare\ntwo solutions"]
     assert main.numbers["lines"].value.text() == "–"
     assert main.open_folder(saved_example)
     assert all(t.isEnabled() for t in tasks)
@@ -216,3 +216,17 @@ def test_main_button_of_a_message_is_scarlet(qapp):
     made = box.button(QMessageBox.StandardButton.Ok)
     assert made.grab().toImage().pixelColor(12, made.height() // 2).name().upper() == theme.SCARLET
     box.close()
+
+
+def test_texts_of_the_large_buttons_fit(main):
+    """Two lines in every button (otherwise they are at different heights), with room at the sides."""
+    from PySide6.QtWidgets import QToolButton
+
+    tasks = [b for b in main.findChildren(QToolButton) if b.objectName().startswith("task_")]
+    assert len(tasks) == 8
+    for task in tasks:
+        lines = task.text().split("\n")
+        assert len(lines) == 2, task.text()
+        widest = max(task.fontMetrics().horizontalAdvance(line) for line in lines)
+        assert widest + 24 <= task.width(), (task.text(), widest, task.width())
+    assert max(t.width() for t in tasks) - min(t.width() for t in tasks) <= 1

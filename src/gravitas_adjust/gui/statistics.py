@@ -69,7 +69,8 @@ class StatisticsWindow(QWidget):
             widget.setObjectName(tag)
         self.line_list.currentRowChanged.connect(lambda _: self.line_selected())
         self.line_list.itemClicked.connect(lambda _: self.line_selected())
-        self.line_list.itemDoubleClicked.connect(lambda _: self.plot(self.line_list.currentRow(), True))
+        self.line_list.itemDoubleClicked.connect(lambda _: self.plot_line())
+        self.line_list.setToolTip("Click to select a line; double click to plot it")
         self.instrument_list.currentRowChanged.connect(lambda _: self.fill_stations())
         self.instrument_list.itemClicked.connect(lambda _: self.fill_stations())
         self.instrument_list.itemDoubleClicked.connect(lambda _: self.toggle_instrument())
@@ -93,6 +94,11 @@ class StatisticsWindow(QWidget):
         for widget, tag in ((self.deltas, "optDeltas"), (self.time, "optTime"), (self.compare, "optCompare")):
             widget.setObjectName(tag)
             row.addWidget(widget)
+        row.addStretch(1)
+        plot = button("Plot line", "cmdPlot", self.plot_line)
+        plot.setToolTip("Graph of the selected line, with the option chosen here")
+        plot.setEnabled(bool(self.lines))
+        row.addWidget(plot)
         first, second = QHBoxLayout(), QHBoxLayout()
         first.addWidget(button("Find benchmark in line...", "cmdFind", self.find))
         first.addWidget(button("Select line from Map...", "cmdSelectMap", self.select_on_map))
@@ -102,7 +108,7 @@ class StatisticsWindow(QWidget):
         left = QWidget()
         column = QVBoxLayout(left)
         column.addWidget(info)
-        column.addWidget(QLabel("Gravity Lines (double click for details)"))
+        column.addWidget(QLabel("Gravity Lines (click to select)"))
         column.addWidget(self.line_list, 3)
         column.addWidget(options)
         column.addWidget(QLabel("Instruments (double click: enable/disable observations)"))
@@ -215,6 +221,13 @@ class StatisticsWindow(QWidget):
         self.window().statusBar().showMessage(f"{len(saved)} changed line(s) saved.", 8000)
 
     # ---------------------------------------------------------------- figures
+    def plot_line(self):
+        """Figure of the selected line, in front of the other windows."""
+        row = self.line_list.currentRow()
+        if row >= 0:
+            self.plot(row, True)
+            self.plots[row].raise_()
+
     def plot(self, row, force):
         """Figure of a line. A change only updates a figure that is already open."""
         window = self.plots.get(row)
