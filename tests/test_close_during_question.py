@@ -71,3 +71,43 @@ def test_graph_stays_while_it_is_saved(qapp, monkeypatch, tmp_path):
     monkeypatch.setattr(backend_qt.QtWidgets.QFileDialog, "getSaveFileName", name_of_the_file)
     window.findChild(NavigationToolbar2QT).save_figure()
     assert closed == [False] and path.stat().st_size and window.close()
+
+
+def test_closed_dialogs_leave_the_memory(example, dialog_script):
+    """Each dialog that was closed is deleted, also when the window behind it stays open."""
+    from datetime import datetime
+
+    from conftest import press
+    from PySide6.QtCore import QEvent
+
+    from gravitas_adjust.gui.adjust import AdjustWindow, SaveDialog
+    from gravitas_adjust.gui.common import dialogs
+    from gravitas_adjust.gui.line_window import DateDialog, LineWindow, ask_station
+    from gravitas_adjust.gui.main_window import ProjectDialog
+    from gravitas_adjust.gui.stations import CoordinatesDialog, StationsDialog
+
+    adjust = example.show_window(AdjustWindow)
+    press(adjust, "cmdAdjust")
+    line = example.show_window(LineWindow)
+    station = example.project.stations[0]
+    ways = {
+        "stations": lambda: dialogs.run(StationsDialog(example.project, parent=example)),
+        "station of a line": lambda: ask_station(line, example.project, (station.lat, station.lon)),
+        "coordinates": lambda: dialogs.run(CoordinatesDialog(example.project, example)),
+        "output": lambda: dialogs.run(SaveDialog(adjust.result, adjust)),
+        "date": lambda: dialogs.run(DateDialog(datetime(2026, 3, 2), line)),
+        "project": lambda: dialogs.run(ProjectDialog("folder", example)),
+    }
+
+    def widgets():
+        QApplication.processEvents()
+        QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        return len(QApplication.allWidgets())
+
+    for name, show in ways.items():
+        numbers = []
+        for _ in range(4):
+            dialog_script.append(lambda dialog: dialog.reject())
+            show()
+            numbers.append(widgets())
+        assert numbers[1] == numbers[3], (name, numbers)

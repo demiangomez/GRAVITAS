@@ -61,9 +61,15 @@ class Dialogs:
         return box
 
     def run(self, dialog) -> int:
-        """Show a window that has to be answered; every dialog of the program is shown here."""
+        """Show a window that has to be answered; every dialog of the program is shown here.
+
+        Its answer can be read until the program waits for the user again; then it is deleted. A dialog that only closes
+        stays in memory as long as the window behind it (0.5 MB for the list of stations, each time it was opened).
+        """
         with waiting():
-            return dialog.exec()
+            answer = dialog.exec()
+        dialog.deleteLater()
+        return answer
 
     def tell(self, parent, title, text, careful=False):
         """Something that went well, or that is good to know: a notice that does not stop the work."""
