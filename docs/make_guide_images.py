@@ -24,7 +24,14 @@ from conftest import EXAMPLE, LINES, TABLET, Answers, control, press  # noqa: E4
 from PySide6.QtCore import QPoint, QRectF, Qt  # noqa: E402
 from PySide6.QtGui import QColor, QPainter, QPen  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
-    QCheckBox, QComboBox, QDialog, QLineEdit, QListWidget, QPlainTextEdit, QTableWidget, QWidget,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QLineEdit,
+    QListWidget,
+    QPlainTextEdit,
+    QTableWidget,
+    QWidget,
 )
 
 from gravitas_adjust.app import make_application  # noqa: E402
@@ -34,7 +41,7 @@ app = make_application()
 sys.excepthook = sys.__excepthook__
 os.environ.pop("GRAVITAS_NO_DOWNLOAD", None)  # the maps of the guide have relief
 
-from gravitas_adjust.gui import common, main_window, notices, stations, statistics, theme  # noqa: E402
+from gravitas_adjust.gui import common, main_window, stations, statistics, theme  # noqa: E402
 from gravitas_adjust.io import settings  # noqa: E402
 
 answers = Answers()
