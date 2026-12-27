@@ -294,7 +294,7 @@ class GravityLine:
         and returns 'copy', 'transfer' or 'cancel'.
         """
         warn = warn or (lambda text: None)
-        previous = self.status_by_name()
+        previous, stations = self.status_by_name(), list(self.stations)
         self.observations.append(observation.copy())
         if find_station(self.stations, observation.station.name) is None:
             if len(self.instruments) > 1:
@@ -321,9 +321,7 @@ class GravityLine:
         ):
             answer = ask_conversion() if ask_conversion else "cancel"
             if answer not in ("copy", "transfer"):
-                name = observation.station.name
-                station = find_station(self.stations, name)
-                self.stations = [s for s in self.stations if s is not station]
+                self.stations = stations  # without the new station, if there was one
                 self.observations.pop()
                 return False
             existing = self.select(observation.instrument, self.default_direction, include_inactive=True)

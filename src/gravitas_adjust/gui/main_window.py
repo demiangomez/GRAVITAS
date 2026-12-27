@@ -83,6 +83,8 @@ class ToolWindow(QMainWindow):
         if hasattr(self.content, "closing"):
             self.content.closing()
         self._on_close(self)
+        for graph in self.findChildren(PlotWindow):  # they are deleted with this window: nobody can use them now
+            graph.close()
         super().closeEvent(event)
 
 
