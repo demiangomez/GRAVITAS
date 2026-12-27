@@ -2,8 +2,13 @@
 
 Usage: python docs/make_guide_images.py [EGM2008 grid]     (from the folder of the repository, with the test packages)
 The grid is needed only when GRAVITAS has not stored it on this computer yet.
+
+The red numbers of an image are the numbers of its list in USER_GUIDE.md. Each one is drawn on a control of the window,
+found by its name, so it cannot point to another place. marks.json keeps how many numbers each image has, for the check
+of the guide (tools/check_user_guide.py).
 """
 
+import json
 import os
 import shutil
 import sys
@@ -16,17 +21,20 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tests"))
 
 from conftest import EXAMPLE, LINES, TABLET, Answers, control, press  # noqa: E402
-from PySide6.QtCore import Qt  # noqa: E402
-from PySide6.QtWidgets import QDialog  # noqa: E402
+from PySide6.QtCore import QPoint, QRectF, Qt  # noqa: E402
+from PySide6.QtGui import QColor, QPainter, QPen  # noqa: E402
+from PySide6.QtWidgets import (  # noqa: E402
+    QCheckBox, QComboBox, QDialog, QLineEdit, QListWidget, QPlainTextEdit, QTableWidget, QWidget,
+)
 
 from gravitas_adjust.app import make_application  # noqa: E402
 
-OUT = ROOT / "docs" / "user_guide_images"
+OUT = Path(os.environ.get("GUIDE_IMAGES", ROOT / "docs" / "user_guide_images"))
 app = make_application()
 sys.excepthook = sys.__excepthook__
 os.environ.pop("GRAVITAS_NO_DOWNLOAD", None)  # the maps of the guide have relief
 
-from gravitas_adjust.gui import common, main_window, notices  # noqa: E402
+from gravitas_adjust.gui import common, main_window, notices, stations, statistics, theme  # noqa: E402
 from gravitas_adjust.io import settings  # noqa: E402
 
 answers = Answers()
@@ -45,10 +53,44 @@ def run(dialog):
 QDialog.exec = run
 
 
-def picture(window, name):
+marks_of = {}
+
+
+def place(widget, corner):
+    """Centre of the number of a control, where it does not cover a text."""
+    if isinstance(widget, QCheckBox):
+        return corner.x() + widget.sizeHint().width() + 14, corner.y() + widget.height() / 2
+    if isinstance(widget, (QListWidget, QTableWidget, QPlainTextEdit)):
+        return corner.x() + widget.width() - 34, corner.y() + min(widget.height() / 2, 22)
+    if isinstance(widget, QLineEdit):
+        return corner.x() + widget.width() - 4, corner.y() + 4
+    if isinstance(widget, QComboBox):
+        return corner.x() + widget.width() - 44, corner.y() + widget.height() / 2
+    return corner.x(), corner.y() - 1  # buttons, cards and graphs: the corner
+
+
+def picture(window, name, marks=()):
+    """marks: names of controls, or widgets, in the order of their numbers."""
     for _ in range(3):
         app.processEvents()
-    window.grab().save(str(OUT / name))
+    image = window.grab()
+    painter = QPainter(image)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    size = min(max(window.width() / 900, 1), 1.15)  # a wide window is printed smaller
+    painter.setFont(theme.ui_font(12 * size))
+    for number, mark in enumerate(marks, start=1):
+        widget = mark if isinstance(mark, QWidget) else control(window, mark)
+        assert widget.isVisible(), f"{name}: {mark} is not visible"
+        x, y = place(widget, widget.mapTo(window, QPoint(0, 0)))
+        r = 11 * size
+        circle = QRectF(max(x, r + 1) - r, max(y, r + 1) - r, 2 * r, 2 * r)
+        painter.setPen(QPen(QColor("white"), 2))
+        painter.setBrush(QColor(theme.SCARLET_DARK))
+        painter.drawEllipse(circle)
+        painter.drawText(circle, Qt.AlignmentFlag.AlignCenter, str(number))
+    painter.end()
+    image.save(str(OUT / name))
+    marks_of[name] = len(marks)
 
 
 def wait_for_relief(view):
@@ -66,6 +108,7 @@ def tick_all(dialog, name=None):
     for row in range(dialog.table.rowCount()):
         dialog.table.item(row, 7).setCheckState(Qt.CheckState.Checked)
     if name:
+        dialog.resize(dialog.width(), 260)
         picture(dialog, name)
     press(dialog, "LoadButton")
 
@@ -81,7 +124,6 @@ def main():
     folder.mkdir()
     window = main_window.MainWindow()
     window.show()
-    picture(window, "01_main_window_start.png")
 
     def describe(dialog):
         dialog.description.setText("GRAVITAS example network")
@@ -93,7 +135,6 @@ def main():
     answers.give("Yes")
     window.open_folder(folder)
     window.show_folder("/home/me/example_project", "GRAVITAS example network")
-    picture(window, "03_main_window_project_open.png")
 
     instruments = window.show_window(main_window.InstrumentsWindow)
     for path in sorted((EXAMPLE / "instruments").glob("*.txt")):
@@ -103,7 +144,11 @@ def main():
         press(instruments, "cmdSave")
     instruments.fill("g101")
     instruments.window().statusBar().clearMessage()
-    picture(instruments.window(), "04_instruments_window.png")
+    instruments.window().resize(620, 380)
+    picture(
+        instruments.window(), "03_gravimeters_window.png",
+        ["cmdNew", "dropInstruments", "txtCalibration", "cmdSave"],
+    )
     instruments.window().close()
 
     lines = window.show_window(main_window.LineWindow)
@@ -112,28 +157,27 @@ def main():
         if name in LINES:
             press(lines, "cmdLoad")
         else:
-            shot = "06_tablet_line_selection.png" if name.endswith("nd01-nd04-2026-03-08") else None
+            shot = "05_tablet_lines_window.png" if name.endswith("nd01-nd04-2026-03-08") else None
             scripts.append(lambda dialog, shot=shot: tick_all(dialog, shot))
             press(lines, "cmdLoadFromTablet")
-        if number == 0 or name.endswith("nd01-nd04-2026-03-08"):
+        if number == 0:
             lines.instrument_list.setCurrentRow(0)
             lines.direction_list.setCurrentRow(0)
             lines.table.setCurrentCell(0, 0)
-            shot = "05_line_window_excel_loaded.png" if number == 0 else "07_line_window_tablet_loaded.png"
-            picture(lines.window(), shot)
+            picture(
+                lines.window(), "04_gravity_line_window.png",
+                ["cmdLoad", "cmdLoadFromTablet", "dropInstruments", "dropDirections", "tblObs",
+                 "axPlot", "cmdSave", "cmdNew"],
+            )
         press(lines, "cmdSave")
         press(lines, "cmdNew")
     lines.window().close()
 
     answers.give(EXAMPLE / "station_coordinates_gnss.txt", "Update 60 stations")
-    scripts.append(lambda dialog: press(dialog, "cmdChooseFile"))
+    scripts.append(
+        lambda dialog: (picture(dialog, "06_station_coordinates_window.png"), press(dialog, "cmdChooseFile"))
+    )
     window.update_coordinates()
-    notices.notices.tell(window, *answers.said[-1][1:])
-    picture(window, "08_coordinates_updated.png")
-    for toast in window.findChildren(notices.Toast):
-        toast.close()
-    notices.notices.read()
-
     absolute = window.show_window(main_window.AbsoluteWindow)
     wait_for_relief(absolute.map)
     for row in (EXAMPLE / "absolute_gravity_stations.csv").read_text().splitlines()[1:]:
@@ -144,23 +188,29 @@ def main():
         absolute.uncertainty.setText(uncertainty)
         press(absolute, "cmdSaveValue")
     absolute.window().statusBar().clearMessage()
-    picture(absolute.window(), "09_absolute_gravity_window.png")
+    picture(
+        absolute.window(), "07_absolute_gravity_window.png",
+        ["lstAllBench", "cmdAdd", "txtAbsGrav", "cmdSaveValue", "cmdSave"],
+    )
     press(absolute, "cmdSave")
     absolute.window().close()
 
     adjust = window.show_window(main_window.AdjustWindow)
     wait_for_relief(adjust.map)
     press(adjust, "cmdAdjust")
-    picture(adjust.window(), "10_adjust_window_after_adjust.png")
+    picture(
+        adjust.window(), "08_network_adjustment_window.png",
+        ["cmdAdjust", adjust.cards["sigma_0"], adjust.map, "lstOutliers", "cmdLoocv", "cmdOutput"],
+    )
     answers.give(work / "loocv.csv")
     press(adjust, "cmdLoocv")
-    shutil.copy(work / "loocv.png", OUT / "11_loocv_figure.png")
+    shutil.copy(work / "loocv.png", OUT / "09_loocv_figure.png")
     print((work / "loocv.csv").read_text())
     print(*(adjust.stats_list.item(k).text() for k in range(adjust.stats_list.count())), sep="\n")
 
     def save(dialog):
         dialog.path.setText("/home/me/example_solution.txt")
-        picture(dialog, "12_save_solution_window.png")
+        picture(dialog, "10_save_solution_window.png", ["cmdSelect", "chkSigmaRemove", "chkNoGRemove", "cmdSave"])
         dialog.path.setText(str(work / "example_solution.txt"))
         press(dialog, "cmdSave")
 
@@ -172,8 +222,34 @@ def main():
     compare.old.setText("gravitas_example/expected_solution.txt")
     compare.new.setText("example_solution.txt")
     press(compare, "cmdCompare")
+    compare.window().resize(900, 400)
     print(*(compare.summary.item(k).text() for k in range(compare.summary.count())), sep="\n")
-    picture(compare.window(), "13_compare_solutions_window.png")
+    picture(compare.window(), "13_compare_solutions_window.png", ["txtOld", "txtNew", "cmdCompare", "lstSummary"])
+    compare.window().close()
+
+    lines = window.show_window(statistics.StatisticsWindow)
+    wait_for_relief(lines.map)
+    picture(
+        lines.window(), "11_line_statistics_window.png",
+        ["lstLines", "cmdPlot", "lstInstruments", "lstBenchmarks", "cmdSave"],
+    )
+    lines.window().close()
+
+    benchmarks = stations.StationsDialog(window.project, parent=window)
+    benchmarks.show()
+    benchmarks.list.setCurrentRow(0)
+    picture(benchmarks, "12_benchmarks_window.png", ["txtSearch", "txtLat", "cmdPPP", "cmdSelect"])
+    benchmarks.reject()
+
+    window.show_numbers()
+    window.show_folder("/home/me/example_project", "GRAVITAS example network")
+    window.raise_()
+    picture(
+        window, "01_main_window.png",
+        ["openProject", *("task_" + tag for tag in
+                        ("mnuAddInstrument", "mnuGravityLine", "mnuUpdateCoordinates", "mnuAbsoluteGravity", "mnuAdjust"))],
+    )
+    (OUT / "marks.json").write_text(json.dumps(dict(sorted(marks_of.items())), indent=1) + "\n")
     window.close_project_windows()
 
 
