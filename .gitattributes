@@ -1,0 +1,3 @@
+# the shell of Windows does not run files with CRLF line ends
+*.sh text eol=lf
+tools/hooks/* text eol=lf
