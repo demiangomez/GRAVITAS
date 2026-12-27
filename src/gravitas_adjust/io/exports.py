@@ -77,10 +77,10 @@ def _save(path, name, content) -> None:
             new.write_text(text, encoding="utf-8")
 
 
-def write_zero_height(path, stations) -> None:
+def write_no_height(path, stations) -> None:
     """Stations without height; the ones with absolute gravity in green."""
     points = [_point(s.name, s, DONUT, RED if s.absolute_g is None else GREEN) for s in stations]
-    _save(path, "Benchmarks", _folder("Benchmarks with zero height", "".join(points)))
+    _save(path, "Benchmarks", _folder("Benchmarks with no ellipsoidal height", "".join(points)))
 
 
 def write_rejected_and_good(path, lines, node_names) -> tuple[int, int]:

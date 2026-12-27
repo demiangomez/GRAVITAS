@@ -47,6 +47,9 @@ def ellipsoidal_to_xyz(lat, lon, h, f=FLATTENING, a=SEMI_MAJOR_AXIS):
     )
 
 
+NO_HEIGHT = 1e-6  # m; files of MATLAB and of older versions have zero (with rounding) when the height is not known
+
+
 @dataclass(eq=False)
 class Station:
     """One station. Two stations are the same only when they are the same object, as the MATLAB handles."""
@@ -63,22 +66,30 @@ class Station:
     uncertainty: float | None = None  # mGal
     frame: str = ""  # of the coordinates, when they come from CSRS-PPP; they are lost when others are typed
     epoch: float | None = None  # decimal year, of the same coordinates
+    has_height: bool | None = None  # False: not known, and height is 0 only for the computations; None: told by height
+
+    def __post_init__(self):
+        if self.has_height is None:
+            self.has_height = abs(self.height) > NO_HEIGHT  # also False for NaN
 
     @classmethod
-    def from_coordinates(cls, name, c1, c2, c3, offset=0.0):
-        """From X, Y, Z in metres or from latitude, longitude in degrees and height; told apart by their size."""
+    def from_coordinates(cls, name, c1, c2, c3, offset=0.0, has_height=None):
+        """From X, Y, Z in metres or from latitude, longitude in degrees and height; told apart by their size.
+
+        With X, Y, Z the height is always known, also when it is zero.
+        """
         if math.sqrt(c1**2 + c2**2 + c3**2) > 6300e3:
             lat, lon, h = xyz_to_ellipsoidal(c1, c2, c3)
-            return cls(name, lat * 180 / math.pi, lon * 180 / math.pi, h, offset, c1, c2, c3)
+            return cls(name, lat * 180 / math.pi, lon * 180 / math.pi, h, offset, c1, c2, c3, has_height=True)
         x, y, z = ellipsoidal_to_xyz(c1 * math.pi / 180, c2 * math.pi / 180, c3)
-        return cls(name, c1, c2, c3, offset, x, y, z)
+        return cls(name, c1, c2, c3, offset, x, y, z, has_height=has_height)
 
     def copy(self) -> "Station":
         return _copy.copy(self)
 
     def update_coordinates(self, other: "Station") -> None:
         """Take the position of another station, with its frame and epoch; the offset is not touched."""
-        for field in ("x", "y", "z", "lat", "lon", "height", "frame", "epoch"):
+        for field in ("x", "y", "z", "lat", "lon", "height", "has_height", "frame", "epoch"):
             setattr(self, field, getattr(other, field))
 
 

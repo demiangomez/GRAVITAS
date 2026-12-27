@@ -95,7 +95,7 @@ def solution_rows(result: Adjustment, geoid: Geoid | None = None) -> list[Soluti
         n = undulations(geoid, stations)
         free_air, bouguer = anomalies(result.gravity, [s.lat for s in stations], [s.height for s in stations], n)
     return [
-        SolutionRow(s.name, s.lat, s.lon, s.height, float(g), float(u), float(f), float(b), float(o))
+        SolutionRow(s.name, s.lat, s.lon, s.height, float(g), float(u), float(f), float(b), float(o), s.has_height)
         for s, g, u, f, b, o in zip(stations, result.gravity, result.gravity_sigma, free_air, bouguer, n)
     ]
 
@@ -429,9 +429,9 @@ class SolutionWindow(QWidget):
         self.no_g = QCheckBox("Remove benchmarks with no adjusted gravity")
         self.no_g.setObjectName("chkNoGRemove")
         self.no_g.setChecked(True)
-        self.zero_height = QCheckBox("Remove benchmarks with zero ellipsoidal height")
-        self.zero_height.setObjectName("chkZeroHRemove")
-        self.zero_height.setChecked(True)
+        self.no_height = QCheckBox("Remove benchmarks with no ellipsoidal height")
+        self.no_height.setObjectName("chkZeroHRemove")
+        self.no_height.setChecked(True)
         self.table = QTableWidget(0, len(self.COLUMNS))
         self.table.setObjectName("tblAdj")
         self.table.setHorizontalHeaderLabels(self.COLUMNS)
@@ -441,24 +441,25 @@ class SolutionWindow(QWidget):
         options.addWidget(QLabel("Sort by"))
         options.addWidget(self.sort)
         options.addWidget(self.no_g)
-        options.addWidget(self.zero_height)
+        options.addWidget(self.no_height)
         options.addStretch(1)
         layout = QVBoxLayout(self)
         layout.addLayout(options)
         layout.addWidget(self.table)
         self.sort.currentIndexChanged.connect(lambda _: self.fill())
         self.no_g.toggled.connect(lambda _: self.fill())
-        self.zero_height.toggled.connect(lambda _: self.fill())
+        self.no_height.toggled.connect(lambda _: self.fill())
         self.resize(820, 600)
         self.fill()
 
     def fill(self):
         rows, _ = filter_rows(
-            self.rows, self.sort.currentIndex() == 0, self.no_g.isChecked(), self.zero_height.isChecked(), None
+            self.rows, self.sort.currentIndex() == 0, self.no_g.isChecked(), self.no_height.isChecked(), None
         )
         self.table.setRowCount(len(rows))
         for k, r in enumerate(rows):
-            texts = (r.station, f"{r.lat:.6f}", f"{r.lon:.6f}", f"{r.height:.3f}", f"{r.g:.3f}", f"{r.sigma:.3f}")
+            height = f"{r.height:.3f}" if r.has_height else ""
+            texts = (r.station, f"{r.lat:.6f}", f"{r.lon:.6f}", height, f"{r.g:.3f}", f"{r.sigma:.3f}")
             for column, text in enumerate(texts):
                 item = QTableWidgetItem(text)
                 if column:
@@ -490,11 +491,11 @@ class SaveDialog(QDialog):
         self.no_g = QCheckBox("Remove benchmarks with no adjusted gravity")
         self.no_g.setObjectName("chkNoGRemove")
         self.no_g.setChecked(True)
-        self.zero_height = QCheckBox("Remove benchmarks with zero ellipsoidal height")
-        self.zero_height.setObjectName("chkZeroHRemove")
-        self.zero_height.setChecked(True)
+        self.no_height = QCheckBox("Remove benchmarks with no ellipsoidal height")
+        self.no_height.setObjectName("chkZeroHRemove")
+        self.no_height.setChecked(True)
         column = QVBoxLayout(group)
-        for widget in (self.alphabetical, self.uncertainty, self.no_g, self.zero_height):
+        for widget in (self.alphabetical, self.uncertainty, self.no_g, self.no_height):
             column.addWidget(widget)
         layout = QGridLayout(self)
         layout.addWidget(QLabel("Output file"), 0, 0)
@@ -532,7 +533,7 @@ class SaveDialog(QDialog):
                 lambda progress: solution_rows(self.result_to_save, Geoid(grid)),
             )
             kept, removed = filter_rows(
-                rows, self.alphabetical.isChecked(), self.no_g.isChecked(), self.zero_height.isChecked(), sigma_max
+                rows, self.alphabetical.isChecked(), self.no_g.isChecked(), self.no_height.isChecked(), sigma_max
             )
             if kept:
                 write_solution(path, kept)

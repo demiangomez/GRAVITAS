@@ -280,8 +280,11 @@ def test_menus(example, answers, tmp_path):
     assert book.sheet_names() == ["Sheet1", "g101", "g102", "g103"]
     assert book.sheet_by_index(0).nrows == 61 and book.sheet_by_index(1).nrows == 71
     menu(example, "mnuZeroHeight")
-    assert "Every station" in answers.last("info", "No stations with zero height")
-    example.project.stations[0].height = 0.0
+    assert "There are 0 stations" in answers.last("info", "No file written")
+    example.project.stations[0].height = 0.0  # a real height of zero is a height
+    menu(example, "mnuZeroHeight")
+    assert "There are 0 stations" in answers.last("info", "No file written")
+    example.project.stations[0].has_height = False
     answers.give(tmp_path / "zero.kmz")
     menu(example, "mnuZeroHeight")
     assert zipfile.ZipFile(tmp_path / "zero.kmz").read("doc.kml").count(b"<Placemark>") == 1
@@ -571,10 +574,11 @@ def test_window_larger_than_the_screen(example, kind, monkeypatch):
 
 def test_window_of_the_coordinate_file(example, answers, dialog_script):
     """It says how the file must be before the window of the system, and it can be left without choosing a file."""
-    seen = []
+    seen, enabled = [], []
 
     def look(dialog):
         QApplication.processEvents()
+        enabled.append(control(dialog, "cmdChooseFile").isEnabled())
         table = dialog.findChild(QTableWidget)
         assert table.verticalScrollBar().maximum() == 0 and table.horizontalScrollBar().maximum() == 0
         seen.append(" ".join(label.text() for label in dialog.findChildren(QLabel)))
@@ -582,12 +586,14 @@ def test_window_of_the_coordinate_file(example, answers, dialog_script):
 
     dialog_script.append(look)
     menu(example, "mnuUpdateCoordinates")  # no file is asked: "answers" would fail
-    assert "All the stations of this project already have a height" in seen[0]
+    assert "There are 0 stations in this project with no ellipsoidal height. To edit a station" in seen[0]
     assert "The file must have one station per line" in seen[0]
-    example.project.stations[0].height = 0.0
-    dialog_script.append(look)
-    control(example, "task_mnuUpdateCoordinates").click()
-    assert "1 of the 60 stations of this project has no height yet." in seen[1]
+    for k, text in enumerate(("There is 1 station in", "There are 2 stations in")):
+        example.project.stations[k].has_height = False
+        dialog_script.append(look)
+        control(example, "task_mnuUpdateCoordinates").click()
+        assert text in seen[-1] and "can be updated from a file." in seen[-1]
+    assert enabled == [False, True, True]
 
 
 def test_example_row_of_the_coordinate_window_is_a_good_file(tmp_path):

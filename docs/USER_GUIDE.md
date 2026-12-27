@@ -134,7 +134,9 @@ There are three ways to enter or correct coordinates:
 
   The frame (for example IGS20) and the epoch of the coordinates are kept with the station. GRAVITAS gives a notification when the stations have coordinates in different frames, or of epochs more than one year apart. Use the same frame for all of them if you can; a difference of 1 cm in the height is 0.003 mGal in the gravity (free-air gradient, 0.3086 mGal/m).
 
-A station can be deleted only when no line uses it. **Lines > Benchmarks > Output benchmarks with no height** writes a KML file with the stations that still have no height.
+A station can be deleted only when no line uses it. **Lines > Benchmarks > Output benchmarks with no height** writes a KML file with the stations with no ellipsoidal height.
+
+A station created from a line has no ellipsoidal height until you enter it: its **Height** box is empty. A height of 0 m is a height like any other: type 0 for it. In projects of MATLAB GRAVITAS and of earlier versions, a height of exactly 0 is read as no height; type it again if it is real.
 
 ## 6. Absolute gravity stations
 
@@ -209,7 +211,7 @@ This uses every line and every AG station of the project. Every change is writte
 
 Press **Output Result** in the adjustment window, choose the output file with the **...** button and press **Save** (Section 11.10). GRAVITAS computes the geoid undulation of every station with EGM2008 and writes a text file with one row per station: number, station, latitude and longitude (degrees), ellipsoidal height (m), gravity (mGal), uncertainty (mGal), free-air anomaly (mGal), Bouguer anomaly (mGal) and geoid undulation (m).
 
-The options of the save window leave out the stations with an uncertainty equal to or above a threshold (1 mGal by default), with zero ellipsoidal height, or without adjusted gravity, and sort the stations by name or by decreasing uncertainty. **Save KML** writes the stations for Google Earth.
+The options of the save window leave out the stations with an uncertainty equal to or above a threshold (1 mGal by default), with no ellipsoidal height, or without adjusted gravity, and sort the stations by name or by decreasing uncertainty. **Save KML** writes the stations for Google Earth.
 
 GRAVITAS writes nothing, and explains why, when a station has no latitude or longitude, or when it does not have the geoid grid.
 
@@ -235,12 +237,12 @@ sy05 2026 614765.6760 -4841473.3168 4093095.7842
 ```
 
 - The file has no header. If one line has an error, the whole file is rejected and the message gives the number of the line.
-- Column 2 can hold anything, for example the year, but it cannot be missing.
+- Column 2 must be there, but it is not read. It can be, for example, the year.
 - Capital and small letters are the same in the names: SY05 is the station sy05.
 
 GRAVITAS compares the file with the project and lists what it will do before it changes anything:
 
-- a station that already has a height is not changed;
+- only the stations with no ellipsoidal height are updated; the others are not changed;
 - a station whose new position is more than 2 km from its position in the project is not changed (it is probably another station with a similar name);
 - a name that is not in the project is reported with the closest station of the project (a possible misspelling);
 - a station repeated in the file is used once.
@@ -372,7 +374,7 @@ The five residuals are inside their 95 % interval.
 
 ### 11.10 Save the solution
 
-Press **Output Result**. In the save window (Fig. 12), press the **...** button to choose the output file, for example `example_solution.txt`, keep the default options and press **Save**. GRAVITAS computes the geoid undulation of each station with EGM2008 and writes the gravity, uncertainty, free-air and Bouguer anomalies of the 60 stations. With the default options, stations with an uncertainty of 1 mGal or more, with zero ellipsoidal height, or without adjusted gravity are left out of the file; none of the example stations is in these groups.
+Press **Output Result**. In the save window (Fig. 12), press the **...** button to choose the output file, for example `example_solution.txt`, keep the default options and press **Save**. GRAVITAS computes the geoid undulation of each station with EGM2008 and writes the gravity, uncertainty, free-air and Bouguer anomalies of the 60 stations. With the default options, stations with an uncertainty of 1 mGal or more, with no ellipsoidal height, or without adjusted gravity are left out of the file; none of the example stations is in these groups.
 
 ![Window to save the solution.](user_guide_images/12_save_solution_window.png){width=70%}
 

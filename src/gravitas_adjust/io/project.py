@@ -25,7 +25,7 @@ import numpy as np
 from ..core.errors import GravitasError
 from ..core.line import GravityLine
 from ..core.observation import Direction, Observation
-from ..core.station import Station, find_station
+from ..core.station import NO_HEIGHT, Station, find_station
 from .safe_files import backup_path, finish_pending, read, restore, write_files
 
 VERSION = 1
@@ -54,6 +54,8 @@ def _number(value) -> float:
 
 def _station_record(station: Station) -> dict:
     record = {name: getattr(station, name) for name in STATION_FIELDS}
+    if station.has_height and abs(station.height) <= NO_HEIGHT:
+        record["has_height"] = True  # a real height of zero; without this, zero means that it is not known
     return record | ({"frame": station.frame, "epoch": station.epoch} if station.frame else {})
 
 
@@ -63,7 +65,8 @@ def _station(record: dict) -> Station:
     values |= {k: None if record.get(k) is None else float(record[k]) for k in optional}
     epoch = record.get("epoch")
     return Station(
-        name=record["name"], **values, frame=str(record.get("frame", "")), epoch=None if epoch is None else float(epoch)
+        name=record["name"], **values, frame=str(record.get("frame", "")), epoch=None if epoch is None else float(epoch),
+        has_height=True if record.get("has_height") is True else None,
     )
 
 

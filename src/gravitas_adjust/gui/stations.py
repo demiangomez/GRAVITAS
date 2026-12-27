@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QDialog,
+    QFrame,
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
@@ -33,8 +34,7 @@ NEAR_KM = 80
 FAR = 2000.0  # m, the limit of the update from a text file (core.coordinates)
 ONE_YEAR = 1.0  # between the epochs of two stations: they were measured in different campaigns
 MOST = 12  # rows shown in a message
-NO_HEIGHT = 0.01  # m, a height up to this one is not known yet (core.coordinates)
-FILE_COLUMNS = ("1. Station", "2. Not used", "3. X (m)", "4. Y (m)", "5. Z (m)")
+FILE_COLUMNS = ("1. Station", "2. Ignored", "3. X (m)", "4. Y (m)", "5. Z (m)")
 FILE_EXAMPLE = ("sy05", "2026", "614765.6760", "-4841473.3168", "4093095.7842")  # of the example network
 
 
@@ -50,13 +50,13 @@ def shift(station, result) -> float:
 def shift_text(station, result) -> str:
     if not known(station):
         return f"Station {station.name} had no coordinates."
-    heights = f"{station.height:.3f} to {result.height:.3f} m"
+    heights = f"{station.height:.3f} to {result.height:.3f} m" if station.has_height else f"{result.height:.3f} m"
     text = f"Station {station.name} moves {shift(station, result):.1f} m, height {heights}."
     return f"ATTENTION: {text}" if shift(station, result) > FAR else text
 
 
 def result_station(result) -> Station:
-    made = Station.from_coordinates("", result.lat, result.lon, result.height)
+    made = Station.from_coordinates("", result.lat, result.lon, result.height, has_height=True)
     made.frame, made.epoch = result.frame, round(result.year, 4)
     return made
 
@@ -167,7 +167,8 @@ class StationsDialog(QDialog):
         self.group.setTitle(f"Benchmark Metadata: {s.name}" if s else "Benchmark Metadata")
         for name, box in self.boxes.items():
             decimals = 8 if name in ("lat", "lon") else 3
-            box.setText(f"{getattr(s, name):.{decimals}f}" if s else "")
+            shown = s and (name != "height" or s.has_height)
+            box.setText(f"{getattr(s, name):.{decimals}f}" if shown else "")
             box.setModified(False)
 
     # ------------------------------------------------------------ coordinates
@@ -189,19 +190,22 @@ class StationsDialog(QDialog):
         if not self._selected():
             return
         texts = [self.boxes[k].text() for k in ("lat", "lon", "height")]
-        lat, lon, height = (number(t) for t in texts)
+        has_height = bool(texts[2].strip())  # an empty box: the height is not known
+        lat, lon, height = number(texts[0]), number(texts[1]), number(texts[2]) if has_height else 0.0
         if not (abs(lat) <= 90 and -180 <= lon <= 360 and abs(height) < 1e4):
             self._not_changed(
                 "Latitude, longitude and height must be numbers (latitude -90 to 90, longitude -180 to 360, height in "
                 f'm). Entered: "{texts[0]}", "{texts[1]}", "{texts[2]}". Nothing was changed.'
             )
             return
-        self._update(Station.from_coordinates("", lat, lon, height))
+        self._update(Station.from_coordinates("", lat, lon, height, has_height=has_height))
 
     def from_xyz(self):
         if not self._selected():
             return
-        texts = [self.boxes[k].text() for k in ("x", "y", "z")]
+        s, texts = self.station(), [self.boxes[k].text() for k in ("x", "y", "z")]
+        if not s.has_height and texts == [f"{getattr(s, k):.3f}" for k in ("x", "y", "z")]:
+            return  # X, Y, Z of height zero, only for the computations: nothing was typed
         xyz = [number(t) for t in texts]
         if not 6.3e6 <= math.hypot(*xyz) <= 6.4e6:
             self._not_changed(
@@ -404,26 +408,36 @@ class CoordinatesDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("GRAVITAS - Station coordinates")
         self.table = self._example()
-        rules = QLabel(
-            "X, Y and Z are geocentric. Stations that already have a height are not changed. You will see the list of "
-            "changes before anything is saved."
-        )
-        rules.setProperty("role", "secondary")
-        state = QLabel(self.missing_heights(project.stations))
-        form = QLabel("The file must have one station per line and no header, with the columns separated by spaces:")
-        for label in (state, form, rules):
-            label.setWordWrap(True)
+        missing = sum(not s.has_height for s in project.stations)
+        state, rule = self.state(missing)
+        card = QFrame()
+        card.setProperty("role", "card")
+        inside = QVBoxLayout(card)
+        inside.setContentsMargins(16, 12, 16, 12)
+        inside.setSpacing(4)
+        for part in (self._text("THIS PROJECT", "caption"), theme.section(state), self._text(rule)):
+            inside.addWidget(part)
         buttons = QHBoxLayout()
         buttons.addStretch(1)
         buttons.addWidget(button("Cancel", "cmdCancel", self.reject))
         choose = button("Choose file...", "cmdChooseFile", self.accept, primary=True)
         choose.setDefault(True)
+        choose.setEnabled(missing > 0)
         buttons.addWidget(choose)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 20, 24, 20)
-        layout.setSpacing(12)
-        layout.addWidget(theme.section("Load the coordinates of many stations from one text file"))
-        for part in (state, form, self.table, rules):
+        layout.setSpacing(8)
+        layout.addWidget(card)
+        layout.addSpacing(12)
+        for part in (
+            self._text("FILE TO LOAD", "caption"),
+            self._text("The file must have one station per line and no header, with the columns separated by spaces:"),
+            self.table,
+            self._text(
+                "Column 2 must be there, but it is not read (for example, the year). X, Y and Z are geocentric.",
+                "secondary",
+            ),
+        ):
             layout.addWidget(part)
         layout.addSpacing(6)
         layout.addLayout(buttons)
@@ -431,11 +445,24 @@ class CoordinatesDialog(QDialog):
         choose.setFocus()
 
     @staticmethod
-    def missing_heights(stations) -> str:
-        missing, n = sum(abs(s.height) <= NO_HEIGHT for s in stations), len(stations)
-        if not missing:
-            return "All the stations of this project already have a height, so a file would not change any of them."
-        return f"{missing} of the {n} stations of this project {'has' if missing == 1 else 'have'} no height yet."
+    def _text(text, role=None) -> QLabel:
+        label = QLabel(text)
+        label.setWordWrap(True)
+        if role:
+            label.setProperty("role", role)
+        return label
+
+    @staticmethod
+    def state(missing) -> tuple[str, str]:
+        if missing == 1:
+            return (
+                "There is 1 station in this project with no ellipsoidal height.",
+                "Only this station can be updated from a file.",
+            )
+        return (
+            f"There are {missing} stations in this project with no ellipsoidal height.",
+            "Only these stations can be updated from a file." if missing else "To edit a station, use the Benchmarks menu.",
+        )
 
     @staticmethod
     def _example() -> QTableWidget:

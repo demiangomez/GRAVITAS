@@ -35,13 +35,14 @@ class SolutionRow:
     free_air: float
     bouguer: float
     undulation: float
+    has_height: bool = True
 
 
 def _fixed(value, width, decimals) -> str:
     return f"{'NaN':>{width}}" if math.isnan(value) else f"{value:{width}.{decimals}f}"
 
 
-def filter_rows(rows, by_name=True, without_g=True, zero_height=False, sigma_max=1.0):
+def filter_rows(rows, by_name=True, without_g=True, no_height=False, sigma_max=1.0):
     """Sort and filter; returns the rows and a text with how many were left out by each option (sigma_max None: off)."""
     if by_name:
         rows = sorted(rows, key=lambda r: r.station)
@@ -57,8 +58,8 @@ def filter_rows(rows, by_name=True, without_g=True, zero_height=False, sigma_max
 
     if without_g:
         keep(lambda r: not math.isnan(r.g), "without adjusted gravity")
-    if zero_height:
-        keep(lambda r: abs(r.height) >= 0.5, "with zero height")
+    if no_height:
+        keep(lambda r: r.has_height, "with no ellipsoidal height")
     if sigma_max is not None:
         keep(lambda r: r.sigma < sigma_max, f"with an uncertainty of {sigma_max:g} mGal or more")
     return rows, ", ".join(parts) or "none (no option ticked)"

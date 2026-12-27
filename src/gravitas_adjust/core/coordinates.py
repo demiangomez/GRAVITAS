@@ -60,7 +60,7 @@ def read_coordinate_file(path, columns=(1, 3, 4, 5)) -> list[tuple[str, float, f
 
 
 def update_coordinates(
-    project, coordinate_file, apply=False, overwrite_heights=False, max_shift=2000.0, min_height=0.01, columns=(1, 3, 4, 5)
+    project, coordinate_file, apply=False, overwrite_heights=False, max_shift=2000.0, columns=(1, 3, 4, 5)
 ):
     """(rows, summary). With apply=False it only tells what would change."""
     file_rows = read_coordinate_file(coordinate_file, columns)
@@ -90,7 +90,7 @@ def update_coordinates(
             continue
         row.old_height = station.height
         row.shift_m = great_circle(station.lat, station.lon, new.lat, new.lon)
-        if abs(station.height) > min_height and not overwrite_heights:
+        if station.has_height and not overwrite_heights:
             row.status = "conflict: has height"
         elif row.shift_m > max_shift:
             row.status = "conflict: shift"
@@ -102,9 +102,9 @@ def update_coordinates(
         for row in rows:
             if row.status == "to update":
                 row.status = "updated"
-    zero = [s.name for s in project.stations if abs(s.height) < min_height and s.absolute_g is None]
-    if zero:
-        summary = f"Stations of the project still with zero height ({len(zero)}): {', '.join(zero)}."
+    without = [s.name for s in project.stations if not s.has_height]
+    if without:
+        summary = f"Stations of the project with no ellipsoidal height ({len(without)}): {', '.join(without)}."
     else:
-        summary = "Every station of the project has a height."
+        summary = "There are 0 stations in this project with no ellipsoidal height."
     return rows, summary

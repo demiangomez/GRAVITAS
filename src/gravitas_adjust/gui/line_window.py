@@ -308,7 +308,8 @@ class LineWindow(QWidget):
         self.station_group.setTitle(f"Benchmark Metadata: {o.station.name}" if o else "Benchmark Metadata")
         for name, box in self.boxes.items():
             decimals = 8 if name in ("lat", "lon") else 3
-            box.setText(f"{getattr(o.station, name):.{decimals}f}" if o else "")
+            shown = o and (name != "height" or o.station.has_height)
+            box.setText(f"{getattr(o.station, name):.{decimals}f}" if shown else "")
 
     def draw(self):
         self.figure.clear()

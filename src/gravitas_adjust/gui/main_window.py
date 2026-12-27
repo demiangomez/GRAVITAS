@@ -25,7 +25,7 @@ from PySide6.QtWidgets import (
 from .. import __version__
 from ..core.coordinates import update_coordinates
 from ..core.errors import GravitasError
-from ..io.exports import export_tablet_database, write_rejected_and_good, write_zero_height
+from ..io.exports import export_tablet_database, write_no_height, write_rejected_and_good
 from ..io.project import Project, line_from_dict
 from ..io.recovery import Recovery
 from ..io.session_log import log
@@ -715,21 +715,24 @@ class MainWindow(QMainWindow):
             dialogs.tell(self, "Database exported", f"Successfully exported the database to {path}")
 
     def export_zero_height(self):
-        if not self.has_stations("export the stations with zero height"):
+        if not self.has_stations("export the stations with no ellipsoidal height"):
             return
-        found = [s for s in self.project.stations if abs(s.height) < 0.01]
+        found = [s for s in self.project.stations if not s.has_height]
         if not found:
             dialogs.info(
-                self, "No stations with zero height",
-                "Every station of this project has a height. No file was written.",
+                self, "No file written",
+                "There are 0 stations in this project with no ellipsoidal height.",
             )
             return
         path = dialogs.save_file(
-            self, "Output KML with benchmarks with zero height", "stations_zero_height.kmz", "Google Earth (*.kmz *.kml)"
+            self, "Output KML with benchmarks with no ellipsoidal height", "stations_no_height.kmz",
+            "Google Earth (*.kmz *.kml)",
         )
-        if path and self._export(path, lambda p: write_zero_height(p, found)):
+        if path and self._export(path, lambda p: write_no_height(p, found)):
             plural = "station" if len(found) == 1 else "stations"
-            dialogs.tell(self, "KML export", f"KML file written: {path} ({len(found)} {plural} with zero height).")
+            dialogs.tell(
+                self, "KML export", f"KML file written: {path} ({len(found)} {plural} with no ellipsoidal height)."
+            )
 
     def export_rejected(self):
         if not self.has_lines():
@@ -809,7 +812,7 @@ def coordinate_summary(rows, most=12) -> str:
     lines = [
         f"{len(rows)} stations in the file:",
         f"   {count('to update')} to update",
-        f"   {count('conflict: has height')} already with a height (not changed)",
+        f"   {count('conflict: has height')} with ellipsoidal height (not changed)",
         f"   {count('conflict: shift')} more than 2 km from their a priori position (not changed)",
         f"   {count('not found')} not in the project",
         f"   {count('repeated in file')} repeated in the file",
