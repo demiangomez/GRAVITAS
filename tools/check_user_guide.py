@@ -1,0 +1,227 @@
+"""Stop a user guide that does not agree with the program, with its images or with itself.
+
+Usage: python3 tools/check_user_guide.py [GUIDE.md]      (default: docs/USER_GUIDE_v2.md; rc 0 pass, 1 problems)
+What it checks:
+  sections    numbers in order; the contents list has every section, with links that work
+  images      a picture in each section of a window; every file used; the picture of each number is explained by one step,
+              and the step names the button that has the number
+  names       every text in bold is a text of the program (a button, a menu, a list ...), or a heading that ends in a point
+  messages    every message of Appendix B is written in the program
+  references  a link says the section where it goes; the files of the example exist
+  length      not more than WORDS words, and no paragraph of more than LONGEST words
+  PDF         made from this text and these images
+It cannot know whether an explanation is true or clear: that needs a person who reads it.
+"""
+
+import ast
+import hashlib
+import json
+import re
+import sys
+from importlib.util import find_spec
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+GUIDE = ROOT / "docs" / "USER_GUIDE_v2.md"
+PDF = ROOT / "docs" / "GRAVITAS_user_guide_v2.pdf"
+WORDS, LONGEST = 5000, 75
+WINDOWS = range(2, 14)  # sections that explain a window
+EMPHASIS = {"UTC", "mGal", "ellipsoidal heights (WGS84)"}  # bold for its importance, not a name of the program
+NO_NAME = {"Table of readings", "Graph", "Results", "Map", "Summary"}  # parts of a window that have no title in it
+
+
+def package() -> Path:
+    source = ROOT / "src" / "gravitas_adjust"
+    return source if source.is_dir() else Path(find_spec("gravitas_adjust").origin).parent
+
+
+def program_texts() -> tuple[set[str], list[str]]:
+    """(texts without variable parts, texts with a line break in the place of each variable part)."""
+    exact, all_texts = set(), []
+    for path in sorted(package().rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                exact.add(node.value.strip())
+                all_texts.append(node.value)
+            elif isinstance(node, ast.JoinedStr):
+                all_texts += ["".join(written(part, k) for part in node.values) for k in (0, 1)]
+    return exact, all_texts
+
+
+def written(part, choice) -> str:
+    """Part of a text; of {'one' if n == 1 else 'more'} it takes one of the two."""
+    if isinstance(part, ast.FormattedValue) and isinstance(part.value, ast.IfExp):
+        part = (part.value.body, part.value.orelse)[choice]
+    return part.value if isinstance(part, ast.Constant) and isinstance(part.value, str) else "\n"
+
+
+def in_program(name, exact) -> bool:
+    return name in exact or any(text.startswith(f"{name} (") for text in exact)
+
+
+def anchor(heading) -> str:
+    """The link that GitHub gives to a heading."""
+    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
+
+
+def contents_of(text) -> list[tuple[str, str, list[tuple[str, str]]]]:
+    """Parts of the contents list: (name, description, [(section, link)])."""
+    block = text.split("\n## Contents\n", 1)[1].split("\n## ", 1)[0]
+    parts = []
+    for line in block.splitlines():
+        if found := re.fullmatch(r"\*\*(.+)\*\*: (.+)", line):
+            parts.append((found[1], found[2], []))
+        elif found := re.fullmatch(r"- \[(.+)\]\(#(.+)\)", line):
+            parts[-1][2].append((found[1], found[2]))
+    return parts
+
+
+def fingerprint(guide) -> str:
+    """Of the text, the images that it shows and the look of the PDF."""
+    text = guide.read_bytes().replace(b"\r\n", b"\n")
+    total = hashlib.sha256(text)
+    for name in re.findall(r"!\[[^\]]*\]\(([^)]+)\)", text.decode()):
+        path = guide.parent / name
+        total.update(path.read_bytes() if path.is_file() else b"missing")
+    for path in sorted((ROOT / "docs" / "user_guide_pdf").iterdir()):
+        total.update(path.read_bytes().replace(b"\r\n", b"\n"))
+    return total.hexdigest()
+
+
+def without_code(text) -> str:
+    return re.sub(r"(?ms)^[> ]*```.*?^[> ]*```", "", text)
+
+
+def sections_of(text) -> list[tuple[str, str]]:
+    pieces = re.split(r"(?m)^## (.+)$", without_code(text))
+    return list(zip(pieces[1::2], pieces[2::2]))
+
+
+def steps_after(text) -> list[str]:
+    """Items of the first numbered list of the text."""
+    steps = []
+    for line in text.splitlines():
+        if found := re.match(r"(\d+)\. (.*)", line):
+            if int(found[1]) != len(steps) + 1:
+                break
+            steps.append(found[2])
+        elif steps and line.strip() and not line.startswith(" "):
+            break
+    return steps
+
+
+def check(guide=GUIDE, pdf=PDF) -> list[str]:
+    text, problems = guide.read_text(encoding="utf-8"), []
+    sections = sections_of(text)
+    titles = [title for title, _ in sections if title != "Contents"]
+    exact, all_texts = program_texts()
+
+    # sections and contents
+    numbers = [title.split(".")[0] for title in titles]
+    letters = [chr(ord("A") + k) for k in range(len([n for n in numbers if re.fullmatch("[A-Z]", n)]))]
+    if numbers != [str(k) for k in range(1, max(WINDOWS) + 1)] + letters + ["References"]:
+        problems.append(f"SECTIONS not in order: {', '.join(numbers)}")
+    listed = [item for _, _, items in contents_of(text) for item in items]
+    if listed != [(title, anchor(title)) for title in titles]:
+        wrong = set(listed) ^ {(title, anchor(title)) for title in titles}
+        problems.append(f"CONTENTS different from the sections: {sorted(wrong) or 'the order'}")
+    anchors = {anchor(h) for h in re.findall(r"(?m)^#+ (.+)$", without_code(text))}
+
+    # images and their numbers
+    folder = guide.parent / f"{guide.stem.lower()}_images"
+    marks = json.loads((folder / "marks.json").read_text(encoding="utf-8"))
+    used = set()
+    for title, body in sections:
+        found = list(re.finditer(r"!\[([^\]]*)\]\(([^)]+)\)", body))
+        number = title.split(".")[0]
+        if number.isdigit() and int(number) in WINDOWS and not found:
+            problems.append(f"IMAGE missing in section {title}")
+        for image in found:
+            name = Path(image[2]).name
+            used.add(name)
+            if not (guide.parent / image[2]).is_file():
+                problems.append(f"IMAGE not found: {image[2]}")
+            if not image[1].strip():
+                problems.append(f"IMAGE without a caption: {name}")
+            controls = marks.get(name, [])
+            if not controls:
+                continue
+            steps = steps_after(body[image.end():])
+            if len(steps) != len(controls):
+                problems.append(f"NUMBERS of {name}: {len(controls)} in the image, {len(steps)} steps in the text")
+                continue
+            for k, (step, control) in enumerate(zip(steps, controls), start=1):
+                if control and control not in re.findall(r"\*\*(.+?)\*\*", step):
+                    problems.append(f'NUMBERS of {name}: number {k} is on "{control}", the step says: {step}')
+    for path in sorted(folder.glob("*.png")):
+        if path.name not in used:
+            problems.append(f"IMAGE not used: {path.name}")
+
+    # names in bold
+    for title, body in sections:
+        if title == "Contents":
+            continue
+        for name in re.findall(r"\*\*(.+?)\*\*", body):
+            if name in EMPHASIS | NO_NAME or name.endswith(".") and not name.endswith("..."):
+                continue
+            # a title may go on with an explanation in parentheses: Benchmarks (double click: ...)
+            if not in_program(name, exact) and not all(in_program(part, exact) for part in name.split(" > ")):
+                problems.append(f'NAME not in the program: "{name}" (section {title})')
+
+    # messages of Appendix B
+    messages = [m for title, body in sections if title.startswith("B.") for m in re.findall(r'(?m)^\| "(.+?)" \|', body)]
+    if not messages:
+        problems.append("MESSAGES: none found in Appendix B")
+    for message in messages:
+        pieces = [p.strip() for p in message.split("...") if p.strip()]
+        if not any(all(p in t for p in pieces) for t in all_texts):
+            problems.append(f'MESSAGE not in the program: "{message}"')
+
+    # references
+    for label, target in re.findall(r"\[([^\]]+)\]\(#([^)]+)\)", without_code(text)):
+        if target not in anchors:
+            problems.append(f"LINK to nowhere: {label} -> #{target}")
+        found = re.fullmatch(r"(?:Sections? |Appendix )?(\w+)", label)
+        if found and target.split("-")[0] != found[1].lower():
+            problems.append(f"LINK to another section: {label} -> #{target}")
+    linked = re.sub(r"\[[^\]]*\]\([^)]*\)", "", without_code(text))
+    for loose in re.findall(r"\b(?:Sections?|Appendix) [0-9A-Z]\w?\b", linked):
+        if loose != "Appendix B":
+            problems.append(f"REFERENCE without a link: {loose}")
+    table = text.split("### Files of the example", 1)[-1].split("\n## ", 1)[0]
+    for name in re.findall(r"`gravitas_example/([^`]+)`", text) + re.findall(r"(?m)^\| `([^`]+)`", table):
+        if not (package() / "data" / "example" / name).exists():
+            problems.append(f"FILE not in the example: {name}")
+
+    # form
+    if re.search(r"\]\([^)]*\)\{|<br|<img|<div", text):
+        problems.append("FORM: a mark that GitHub or the PDF does not understand ({...} after an image, or HTML)")
+    count = len(re.sub(r"\]\([^)]*\)", "", text).split())
+    if count > WORDS:
+        problems.append(f"LENGTH: {count} words, the limit is {WORDS}")
+    for title, body in sections:
+        if title == "References":
+            continue
+        for paragraph in re.split(r"\n\s*\n", body):
+            n = len(paragraph.split())
+            if n > LONGEST and not re.match(r"\s*(\||>|- |\d+\. )", paragraph):
+                problems.append(f"LENGTH: paragraph of {n} words in section {title}: {paragraph.strip()[:50]}...")
+
+    if pdf is not None:
+        if not pdf.is_file():
+            problems.append(f"PDF not found: {pdf.name}")
+        elif fingerprint(guide).encode() not in pdf.read_bytes():
+            problems.append("PDF older than the guide: run docs/build_user_guide_pdf.py")
+    return problems
+
+
+def main(arguments) -> int:
+    guide = Path(arguments[0]) if arguments else GUIDE
+    problems = check(guide)
+    print(*problems, sep="\n", end="\n" if problems else "")
+    print(f"USER GUIDE {'FAIL' if problems else 'PASS'}: {len(problems)} problems")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

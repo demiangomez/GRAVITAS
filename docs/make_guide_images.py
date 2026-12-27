@@ -3,9 +3,9 @@
 Usage: python docs/make_guide_images.py [EGM2008 grid]     (from the folder of the repository, with the test packages)
 The grid is needed only when GRAVITAS has not stored it on this computer yet.
 
-The red numbers of an image are the numbers of its list in USER_GUIDE.md. Each one is drawn on a control of the window,
-found by its name, so it cannot point to another place. marks.json keeps how many numbers each image has, for the check
-of the guide (tools/check_user_guide.py).
+The red numbers of an image are the numbers of its list in USER_GUIDE_v2.md. Each one is drawn on a control of the window,
+found by its name, so it cannot point to another place. marks.json keeps the text of the control of each number, for the
+check of the guide (tools/check_user_guide.py).
 """
 
 import json
@@ -24,6 +24,7 @@ from conftest import EXAMPLE, LINES, TABLET, Answers, control, press  # noqa: E4
 from PySide6.QtCore import QPoint, QRectF, Qt  # noqa: E402
 from PySide6.QtGui import QColor, QPainter, QPen  # noqa: E402
 from PySide6.QtWidgets import (  # noqa: E402
+    QAbstractButton,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -36,7 +37,7 @@ from PySide6.QtWidgets import (  # noqa: E402
 
 from gravitas_adjust.app import make_application  # noqa: E402
 
-OUT = Path(os.environ.get("GUIDE_IMAGES", ROOT / "docs" / "user_guide_images"))
+OUT = Path(os.environ.get("GUIDE_IMAGES", ROOT / "docs" / "user_guide_v2_images"))
 app = make_application()
 sys.excepthook = sys.__excepthook__
 os.environ.pop("GRAVITAS_NO_DOWNLOAD", None)  # the maps of the guide have relief
@@ -76,6 +77,11 @@ def place(widget, corner):
     return corner.x(), corner.y() - 1  # buttons, cards and graphs: the corner
 
 
+def words(widget) -> str:
+    """Text of a button or a check box; empty for the other controls, which have no text of their own."""
+    return widget.text().replace("\n", " ") if isinstance(widget, QAbstractButton) else ""
+
+
 def picture(window, name, marks=()):
     """marks: names of controls, or widgets, in the order of their numbers."""
     for _ in range(3):
@@ -97,7 +103,7 @@ def picture(window, name, marks=()):
         painter.drawText(circle, Qt.AlignmentFlag.AlignCenter, str(number))
     painter.end()
     image.save(str(OUT / name))
-    marks_of[name] = len(marks)
+    marks_of[name] = [words(mark if isinstance(mark, QWidget) else control(window, mark)) for mark in marks]
 
 
 def wait_for_relief(view):

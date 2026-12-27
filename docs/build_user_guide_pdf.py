@@ -1,0 +1,61 @@
+"""PDF of the user guide, made from the same Markdown file that GitHub shows.
+
+Usage: python docs/build_user_guide_pdf.py       (needs pandoc, typst, pdftotext, and the fonts
+Times New Roman, Arial and Menlo)
+The contents page comes from the section Contents of the guide. The PDF keeps the fingerprint of the text and of the
+images, and tools/check_user_guide.py fails when the PDF is older than them.
+"""
+
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+DOCS = Path(__file__).resolve().parent
+sys.path.insert(0, str(DOCS.parent / "tools"))
+
+from check_user_guide import GUIDE, PDF, contents_of, fingerprint  # noqa: E402
+
+
+def quoted(text) -> str:
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def main() -> int:
+    text = GUIDE.read_text(encoding="utf-8")
+    start, end = text.index("\n## Contents\n"), text.index("\n## 1. ")
+    title = text.index("\n", text.index("# "))
+    intro = text[title:start].strip()
+    parts = []
+    for name, description, items in contents_of(text):
+        rows = "".join(f"({quoted(label)}, {quoted(anchor)})," for label, anchor in items)
+        parts.append(f"({quoted(name)}, {quoted(description)}, ({rows})),")
+    body = subprocess.run(
+        ["pandoc", "-f", "gfm+implicit_figures", "-t", "typst", "--wrap=none", "--shift-heading-level-by=-1",
+         f"--lua-filter={DOCS / 'user_guide_pdf' / 'filter.lua'}"],
+        input=text[end:], cwd=DOCS, capture_output=True, text=True, check=True,
+    ).stdout
+    with tempfile.TemporaryDirectory(dir=DOCS) as folder:
+        source = Path(folder) / "guide.typ"
+        source.write_text(
+            f"#let fingerprint = {quoted(fingerprint(GUIDE))}\n#let intro = {quoted(intro)}\n"
+            f"#let parts = ({''.join(parts)})\n"
+            + (DOCS / "user_guide_pdf" / "template.typ").read_text(encoding="utf-8") + "\n" + body,
+            encoding="utf-8",
+        )
+        subprocess.run(["typst", "compile", "--root", str(DOCS), str(source), str(PDF)], check=True)
+    printed = subprocess.run(["pdftotext", "-layout", str(PDF), "-"], capture_output=True, text=True, check=True).stdout
+    broken = [line.strip() for block in re.findall(r"(?ms)^[> ]*```\w+\n(.*?)^[> ]*```", text[end:])
+              for line in re.sub(r"(?m)^> ?", "", block).splitlines() if line.strip() not in printed]
+    if broken:  # somebody will copy it from the PDF
+        PDF.unlink()
+        print("COMMANDS broken in two lines in the PDF (it was not kept):", *broken, sep="\n  ")
+        return 1
+    pages = len(re.findall(rb"/Type\s*/Page\b", PDF.read_bytes()))
+    print(f"{PDF.name}: {pages or 'unknown number of'} pages")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

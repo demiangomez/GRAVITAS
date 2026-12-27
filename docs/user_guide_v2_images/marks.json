@@ -1,0 +1,69 @@
+{
+ "01_main_window.png": [
+  "Set working folder",
+  "Gravimeters",
+  "Gravity lines",
+  "Station coordinates",
+  "Absolute gravity",
+  "Network adjustment"
+ ],
+ "02_project_window.png": [],
+ "03_gravimeters_window.png": [
+  "New",
+  "",
+  "",
+  "Save"
+ ],
+ "04_gravity_line_window.png": [
+  "Load from XLSX",
+  "Load file from tablet",
+  "",
+  "",
+  "",
+  "",
+  "Save line",
+  "New line"
+ ],
+ "05_tablet_lines_window.png": [],
+ "06_station_coordinates_window.png": [],
+ "07_absolute_gravity_window.png": [
+  "",
+  "Add as Absolute Benchmark",
+  "",
+  "Save value",
+  "Save"
+ ],
+ "08_network_adjustment_window.png": [
+  "Adjust Network",
+  "",
+  "",
+  "",
+  "Leave-one-out validation (LOOCV)...",
+  "Output Result"
+ ],
+ "10_save_solution_window.png": [
+  "...",
+  "Remove if uncertainty >= (mGal)",
+  "Remove benchmarks with no adjusted gravity",
+  "Save"
+ ],
+ "11_line_statistics_window.png": [
+  "",
+  "Plot line",
+  "",
+  "",
+  "Save"
+ ],
+ "12_benchmarks_window.png": [
+  "",
+  "",
+  "Load CSRS-PPP results...",
+  "Save and Exit"
+ ],
+ "13_compare_solutions_window.png": [
+  "",
+  "",
+  "Compare",
+  ""
+ ]
+}
