@@ -469,7 +469,7 @@ Most messages say what to do. This list has the ones that need more explanation,
 | "... measurements of the file you are loading were not added" | All the gravimeters of a line must measure the same stations. Load the file in a new line. |
 | "Offsets in the file you are loading differ from the offsets stored in the project" | Check them in the field records. GRAVITAS uses the stored ones. |
 | "Coordinates in the file you are loading differ from the coordinates stored in the project" | Check that it is the same station. GRAVITAS uses the stored ones. |
-| "Instrument without closure!" | The gravimeter has no repeated station in this line, so its drift and residuals cannot be computed. |
+| "Instrument without closure!" | It repeated no station in this line, so it has no drift or residuals. |
 
 ### Network adjustment and LOOCV
 
@@ -488,7 +488,7 @@ Most messages say what to do. This list has the ones that need more explanation,
 1. Look at **Outlier information** and find the lines and gravimeters that are repeated.
 2. Open those lines and check their readings, times and stations ([Section 5](#5-import-the-gravity-lines)).
 3. Check the values of the AG stations ([Section 7](#7-enter-the-absolute-gravity-stations)).
-4. Close the adjustment window, open it again and adjust. The window keeps the data that the project had when you opened it.
+4. Close the adjustment window, open it again to read your changes, and adjust.
 
 ## C. Recovery, backups and shared projects
 
