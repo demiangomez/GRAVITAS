@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import gravitas_adjust
+
 TOOL = Path(__file__).parents[1] / "tools" / "check_window_texts.py"
 
 
@@ -12,7 +14,7 @@ def run(*arguments):
 
 
 def test_no_window_promises_what_a_file_will_do():
-    result = run()
+    result = run(Path(gravitas_adjust.__file__).parent)  # the program that is tested, also when it is installed
     assert result.returncode == 0, result.stdout
 
 
