@@ -39,37 +39,47 @@ GRAVITAS adjusts relative gravity lines and absolute gravity (AG) stations into 
 
 GRAVITAS runs on macOS, Windows and Linux. It needs Python 3.11, 3.12 or 3.13, but not MATLAB.
 
-### Preferred installation method: pip
+### Preferred method: pip
 
-1. If you do not have Python, install [Anaconda](https://www.anaconda.com/download) or [Python 3.13](https://www.python.org/downloads/).
-2. Open Anaconda Prompt (Windows with Anaconda), PowerShell (Windows without Anaconda) or the Terminal (macOS, Linux).
-3. Only if you use Anaconda, create an environment for GRAVITAS and activate it:
-
-   ```text
-   conda create -n gravitas python=3.13
-   conda activate gravitas
-   ```
-
-4. Install GRAVITAS:
+1. If you do not have Python, install [Python 3.13](https://www.python.org/downloads/).
+2. Open PowerShell (Windows) or the Terminal (macOS, Linux) and install GRAVITAS:
 
    ```text
    pip install gravitas-adjust
    ```
 
-5. Open GRAVITAS:
+3. Open GRAVITAS:
 
    ```text
    gravitas
    ```
 
-> [!NOTE]
-> If the command `pip` is not found, type `python -m pip` (Windows) or `python3 -m pip` (macOS, Linux) instead of `pip`. If you use Anaconda, type `conda activate gravitas` in each new window before you type `gravitas`. To update GRAVITAS later, type `pip install --upgrade gravitas-adjust`.
+If the command `pip` is not found, type `python -m pip` (Windows) or `python3 -m pip` (macOS, Linux) instead.
 
-### Alternative installation method: uv
+### Alternative method: Anaconda
+
+If you use [Anaconda](https://www.anaconda.com/download), install GRAVITAS in its own environment.
+
+1. Open Anaconda Prompt (Windows) or the Terminal (macOS, Linux) and create the environment:
+
+   ```text
+   conda create -n gravitas python=3.13
+   ```
+
+2. Activate the environment and install GRAVITAS:
+
+   ```text
+   conda activate gravitas
+   pip install gravitas-adjust
+   ```
+
+3. Type `gravitas` to open GRAVITAS. In each new window, type `conda activate gravitas` first.
+
+### Alternative method: uv
 
 If `pip` shows an error, install GRAVITAS with `uv`, a free program that installs Python programs. If the computer does not have Python 3.13, `uv` downloads it.
 
-1. Open the Terminal (macOS, Linux) or PowerShell (Windows) and install `uv`.
+1. Install `uv` from PowerShell or the Terminal.
 
    macOS and Linux:
 
@@ -91,10 +101,12 @@ If `pip` shows an error, install GRAVITAS with `uv`, a free program that install
 
 3. Type `gravitas` to open GRAVITAS. If the command is not found, type `uv tool update-shell` and open a new window.
 
-To update GRAVITAS later, type `uv tool upgrade gravitas-adjust`.
+### Update GRAVITAS
+
+With `pip` or Anaconda, type `pip install --upgrade gravitas-adjust`. With `uv`, type `uv tool upgrade gravitas-adjust`.
 
 > [!TIP]
-> **Get the example network.** Close GRAVITAS, go to the folder where you want the example, and type:
+> **Get the example network.** Close GRAVITAS, go to the folder for the example, and type:
 >
 > ```text
 > gravitas --example gravitas_example
