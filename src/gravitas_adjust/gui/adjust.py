@@ -140,7 +140,9 @@ class AdjustWindow(QWidget):
         box.addWidget(self.ag_list)
         box.addWidget(button("Leave-one-out validation (LOOCV)...", "cmdLoocv", self.run_loocv))
         line_buttons = QHBoxLayout()
-        line_buttons.addWidget(QLabel("Toggle enable/disable gravity line (double-click)"), 1)
+        toggle = QLabel("Toggle enable/disable gravity line (double-click)")
+        toggle.setWordWrap(True)  # in a small screen it takes two rows; it must not make the window wider
+        line_buttons.addWidget(toggle, 1)
         every = "Switch every gravity line: on to off, off to on"
         line_buttons.addWidget(button("T/S", "cmdToggle", self.toggle_all, every))
         line_buttons.addWidget(button("Select from Map...", "cmdSelectMap", self.select_on_map))

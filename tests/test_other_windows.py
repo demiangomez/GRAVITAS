@@ -529,6 +529,16 @@ def test_plot_of_the_selected_line(example, way):
     assert titles["optCompare"] == ["Instruments Delta Comparison"]
 
 
+def test_long_label_does_not_widen_the_adjustment_window(example):
+    """The label of the list of gravity lines made the window 48 pixels wider than the screen in Windows (2026-12-28)."""
+    from PySide6.QtWidgets import QLabel
+
+    w = example.show_window(AdjustWindow)
+    labels = {label.text(): label for label in w.findChildren(QLabel)}
+    label = labels["Toggle enable/disable gravity line (double-click)"]
+    assert label.minimumSizeHint().width() < QLabel(label.text()).minimumSizeHint().width() / 2
+
+
 def test_no_plot_without_lines(main, answers, tmp_path):
     main.project = Project.create(tmp_path / "empty", "Empty")
     w = StatisticsWindow(main)
