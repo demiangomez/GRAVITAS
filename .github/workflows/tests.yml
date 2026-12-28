@@ -1,3 +1,5 @@
+# The minutes of GitHub are free in a public repository and limited in a private one: in a private repository a push does not
+# run these tests (tools/check_before_push.sh runs them before the push), only the button "Run workflow" does.
 name: tests
 on:
   push:
@@ -6,6 +8,7 @@ on:
   workflow_dispatch:
 jobs:
   oldest:  # the lowest version of each package that pyproject.toml accepts, without the add-on [matlab] (it needs a newer numpy)
+    if: github.event_name != 'push' || !github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -27,6 +30,7 @@ jobs:
         python: ["3.11", "3.13"]
         include:
           - {os: macos-latest, python: "3.13"}
+    if: github.event_name != 'push' || !github.event.repository.private
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
