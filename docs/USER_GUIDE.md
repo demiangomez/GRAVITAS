@@ -37,7 +37,9 @@ GRAVITAS adjusts relative gravity lines and absolute gravity (AG) stations into 
 
 ## 1. Install GRAVITAS
 
-GRAVITAS runs on macOS, Windows and Linux. It needs Python 3.11, 3.12 or 3.13. You do not need MATLAB.
+GRAVITAS runs on macOS, Windows and Linux. It needs Python 3.11, 3.12 or 3.13, but not MATLAB.
+
+### Preferred installation method: pip
 
 1. If you do not have Python, install [Anaconda](https://www.anaconda.com/download) or [Python 3.13](https://www.python.org/downloads/).
 2. Open Anaconda Prompt (Windows with Anaconda), PowerShell (Windows without Anaconda) or the Terminal (macOS, Linux).
@@ -63,17 +65,7 @@ GRAVITAS runs on macOS, Windows and Linux. It needs Python 3.11, 3.12 or 3.13. Y
 > [!NOTE]
 > If the command `pip` is not found, type `python -m pip` (Windows) or `python3 -m pip` (macOS, Linux) instead of `pip`. If you use Anaconda, type `conda activate gravitas` in each new window before you type `gravitas`. To update GRAVITAS later, type `pip install --upgrade gravitas-adjust`.
 
-> [!TIP]
-> **Get the example network.** Close GRAVITAS, go to the folder where you want the example, and type:
->
-> ```text
-> gravitas --example gravitas_example
-> gravitas
-> ```
->
-> The folder `gravitas_example` has the files of a small network: calibration tables, gravity readings, station coordinates and AG values. The network has 60 stations, 16 gravity lines, 5 AG stations and three gravimeters. The gravity values are not real.
-
-### Install GRAVITAS with uv
+### Alternative installation method: uv
 
 If `pip` shows an error, install GRAVITAS with `uv`, a free program that installs Python programs. If the computer does not have Python 3.13, `uv` downloads it.
 
@@ -97,9 +89,19 @@ If `pip` shows an error, install GRAVITAS with `uv`, a free program that install
    uv tool install --python 3.13 gravitas-adjust
    ```
 
-3. Type `gravitas` to open GRAVITAS. If the command is not found, type `uv tool update-shell`, open a new window and try again.
+3. Type `gravitas` to open GRAVITAS. If the command is not found, type `uv tool update-shell` and open a new window.
 
 To update GRAVITAS later, type `uv tool upgrade gravitas-adjust`.
+
+> [!TIP]
+> **Get the example network.** Close GRAVITAS, go to the folder where you want the example, and type:
+>
+> ```text
+> gravitas --example gravitas_example
+> gravitas
+> ```
+>
+> The folder `gravitas_example` has the files of a small network: calibration tables, gravity readings, station coordinates and AG values. The network has 60 stations, 16 gravity lines, 5 AG stations and three gravimeters. The gravity values are not real.
 
 ## 2. The main window
 

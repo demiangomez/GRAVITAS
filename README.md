@@ -12,7 +12,7 @@ maintained and is kept in the tag `matlab-1.1.0` of this repository. GRAVITAS im
 
 ## Install
 
-GRAVITAS needs Python 3.11, 3.12 or 3.13. You do not need MATLAB.
+GRAVITAS needs Python 3.11, 3.12 or 3.13. You do not need MATLAB. The preferred installation method is `pip`:
 
 ```
 pip install gravitas-adjust
@@ -26,8 +26,8 @@ conda activate gravitas
 pip install gravitas-adjust
 ```
 
-If you do not have Python, or if `pip` shows an error, see [Install GRAVITAS](docs/USER_GUIDE.md#1-install-gravitas) in the user
-guide.
+If you do not have Python, or if `pip` shows an error (the alternative method is `uv`), see
+[Install GRAVITAS](docs/USER_GUIDE.md#1-install-gravitas) in the user guide.
 
 ## Use
 
