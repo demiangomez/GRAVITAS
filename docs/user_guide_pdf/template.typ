@@ -1,4 +1,4 @@
-// Look of the PDF of the user guide. build_user_guide_pdf.py puts before this file: fingerprint, intro and parts.
+// Look of the PDF of the user guide. build_user_guide_pdf.py puts before this file: fingerprint, authors, intro and parts.
 #let scarlet = rgb("#BA0C2F")
 #let dark = rgb("#70071C")
 #let grey = rgb("#646A6E")
@@ -69,8 +69,12 @@
     #v(2.6cm)
     #text(40pt, weight: "bold")[GRAVITAS]
     #v(.35cm)
-    #text(17pt)[Adjustment of relative and absolute \ gravity networks]]
-  #place(bottom + left, dx: .9cm, dy: -1.2cm, text(12pt, fill: grey)[Version 2.0])
+    #text(17pt)[Adjustment of terrestrial gravity networks]]
+  #place(bottom + left, dx: .9cm, dy: -1.2cm, {
+    text(12pt, authors)
+    v(.5cm, weak: true)
+    text(12pt, fill: grey)[Version 2.0]
+  })
 ]
 #pagebreak()
 #block(below: 14pt, width: 100%, stroke: (bottom: 1.2pt + scarlet), inset: (bottom: 6pt),

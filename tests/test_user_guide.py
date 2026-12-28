@@ -62,7 +62,7 @@ BAD = {
     "a section without a link": ("The same windows are in the menus.", "See Section 5.", "REFERENCE"),
     "a section that is not in the contents": ("- [12. Benchmarks](#12-benchmarks)\n", "", "CONTENTS"),
     "a section out of order": ("## 7. Enter", "## 8. Enter", "SECTIONS"),
-    "a section without a picture": ("![Benchmarks window.](user_guide_v2_images/12_benchmarks_window.png)", "", "IMAGE"),
+    "a section without a picture": ("![Benchmarks window.](user_guide_images/12_benchmarks_window.png)", "", "IMAGE"),
     "a picture that does not exist": ("/02_project_window.png", "/02_project.png", "IMAGE"),
     "a file that is not in the example": ("gravitas_example/lines_excel", "gravitas_example/lines_xlsx", "FILE"),
     "a mark of pandoc": ("06_station_coordinates_window.png)", "06_station_coordinates_window.png){width=60%}", "FORM"),
@@ -76,7 +76,7 @@ BAD = {
 def test_each_error_is_found(name, tmp_path):
     old, new, expected = BAD[name]
     assert old in TEXT, "the guide changed: write this case again"
-    shutil.copytree(GUIDE.parent / "user_guide_v2_images", tmp_path / "user_guide_v2_images")
+    shutil.copytree(GUIDE.parent / "user_guide_images", tmp_path / "user_guide_images")
     guide = tmp_path / GUIDE.name
     guide.write_text(TEXT.replace(old, new), encoding="utf-8")
     problems = check(guide)

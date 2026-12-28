@@ -52,6 +52,9 @@ def main() -> int:
     for name, description, items in contents_of(text):
         rows = "".join(f"({quoted(label)}, {quoted(anchor)})," for label, anchor in items)
         parts.append(f"({quoted(name)}, {quoted(description)}, ({rows})),")
+    citation = (DOCS.parent / "CITATION.cff").read_text(encoding="utf-8")
+    names = re.findall(r'- family-names: "(.+)"\n\s+given-names: "(.+)"', citation.split("\nreferences:")[0])
+    authors = ", ".join(f"{given} {family}" for family, given in names)
     body = subprocess.run(
         ["pandoc", "-f", "gfm+implicit_figures", "-t", "typst", "--wrap=none", "--shift-heading-level-by=-1",
          f"--lua-filter={DOCS / 'user_guide_pdf' / 'filter.lua'}"],
@@ -60,7 +63,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(dir=DOCS) as folder:
         source = Path(folder) / "guide.typ"
         source.write_text(
-            f"#let fingerprint = {quoted(fingerprint(GUIDE))}\n#let intro = {quoted(intro)}\n"
+            f"#let fingerprint = {quoted(fingerprint(GUIDE))}\n#let authors = {quoted(authors)}\n#let intro = {quoted(intro)}\n"
             f"#let parts = ({''.join(parts)})\n"
             + (DOCS / "user_guide_pdf" / "template.typ").read_text(encoding="utf-8") + "\n" + body,
             encoding="utf-8",

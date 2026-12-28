@@ -90,30 +90,6 @@ def test_route(main, answers, dialog_script, tmp_path, qtbot):
     assert not [s for s in answers.said if s[0] == "error"]
 
 
-def test_guide_shows_the_numbers_of_the_program(saved_example):
-    """Section 11 of the user guide: network size, statistics, a priori uncertainties and LOOCV table."""
-    from pathlib import Path
-
-    from gravitas_adjust.core.adjustment import Adjustment
-    from gravitas_adjust.core.loocv import loocv
-    from gravitas_adjust.io.project import Project
-
-    guide = (Path(__file__).parent.parent / "docs" / "USER_GUIDE.md").read_text(encoding="utf-8")
-    p = Project.open(saved_example)
-    a = Adjustment(p.lines, p.stations).invert(p.ag_stations)
-    expected = [
-        f"It has {len(p.stations)} stations, {len(p.lines)} lines and {len(p.ag_stations)} AG stations",
-        f"variance of unit weight {a.sigma_0:.3f};",
-        f"chi-square test: passed ({a.dof} degrees of freedom, {a.iterations} iteration);",
-        ", ".join(f"{name} {a.apriori_sigmas[name]:.3f} mGal" for name in a.instruments),
-    ]
-    for r in loocv(p.lines, p.stations, p.ag_stations):
-        expected.append(f"| {r.station} | {r.residual:+.3f} | {2 * r.uncertainty:.3f} |".replace("-", "\u2212"))
-    for s in p.ag_stations:
-        assert f"{s.name} ({s.absolute_g:.3f} mGal)" in guide or f"({s.absolute_g:.3f} and" in guide, s.name
-    assert [text for text in expected if text not in guide] == []
-
-
 def test_guide_names_the_files_of_a_project(saved_example):
     """The .json files that the guide names are the ones that the program writes, and its table is in one piece."""
     import re

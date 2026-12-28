@@ -3,7 +3,7 @@
 Usage: python docs/make_guide_images.py [EGM2008 grid]     (from the folder of the repository, with the test packages)
 The grid is needed only when GRAVITAS has not stored it on this computer yet.
 
-The red numbers of an image are the numbers of its list in USER_GUIDE_v2.md. Each one is drawn on a control of the window,
+The red numbers of an image are the numbers of its list in USER_GUIDE.md. Each one is drawn on a control of the window,
 found by its name, so it cannot point to another place. marks.json keeps the text of the control of each number, for the
 check of the guide (tools/check_user_guide.py).
 """
@@ -37,7 +37,7 @@ from PySide6.QtWidgets import (  # noqa: E402
 
 from gravitas_adjust.app import make_application  # noqa: E402
 
-OUT = Path(os.environ.get("GUIDE_IMAGES", ROOT / "docs" / "user_guide_v2_images"))
+OUT = Path(os.environ.get("GUIDE_IMAGES", ROOT / "docs" / "user_guide_images"))
 app = make_application()
 sys.excepthook = sys.__excepthook__
 os.environ.pop("GRAVITAS_NO_DOWNLOAD", None)  # the maps of the guide have relief

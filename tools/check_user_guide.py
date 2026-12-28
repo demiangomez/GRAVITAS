@@ -1,6 +1,6 @@
 """Stop a user guide that does not agree with the program, with its images or with itself.
 
-Usage: python3 tools/check_user_guide.py [GUIDE.md]      (default: docs/USER_GUIDE_v2.md; rc 0 pass, 1 problems)
+Usage: python3 tools/check_user_guide.py [GUIDE.md]      (default: docs/USER_GUIDE.md; rc 0 pass, 1 problems)
 What it checks:
   sections    numbers in order; the contents list has every section, with links that work
   images      a picture in each section of a window; every file used; the picture of each number is explained by one step,
@@ -27,8 +27,8 @@ from importlib.util import find_spec
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-GUIDE = ROOT / "docs" / "USER_GUIDE_v2.md"
-PDF = ROOT / "docs" / "GRAVITAS_user_guide_v2.pdf"
+GUIDE = ROOT / "docs" / "USER_GUIDE.md"
+PDF = ROOT / "docs" / "GRAVITAS_user_guide.pdf"
 WORDS, LONGEST = 6800, 75
 WINDOWS = range(2, 14)  # sections that explain a window
 EMPHASIS = {"UTC", "mGal", "ellipsoidal heights (WGS84)"}  # bold for its importance, not a name of the program
