@@ -79,7 +79,7 @@ class TabletDialog(QDialog):
 
     def __init__(self, lines, loaded_line, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Load lines from a tablet file")
+        self.setWindowTitle("Load gravity lines from a tablet file")
         self.lines, self.chosen = lines, []
         stations = {s.name for s in loaded_line.stations}
         used = set(loaded_line.instruments)
@@ -103,7 +103,7 @@ class TabletDialog(QDialog):
                 self.table.setItem(row, column, item)
         layout = QVBoxLayout(self)
         layout.addWidget(
-            QLabel("Lines highlighted in green are compatible with previously loaded lines, and can be loaded")
+            QLabel("Gravity lines highlighted in green are compatible with previously loaded lines, and can be loaded")
         )
         layout.addWidget(self.table)
         layout.addWidget(button("Load", "LoadButton", self.load, primary=True))
@@ -119,16 +119,16 @@ class TabletDialog(QDialog):
             dialogs.error(self, "Empty selection", "No gravity lines selected")
         elif not all(self.allowed[r] for r in rows):
             dialogs.error(
-                self, "Invalid Line Selection",
-                "The selected line(s) cannot be loaded due to a conflict with existing line(s). This may be due to "
+                self, "Invalid Gravity Line Selection",
+                "The selected gravity line(s) cannot be loaded due to a conflict with existing line(s). This may be due to "
                 "mismatched stations or repeated use of gravimeter(s).",
             )
         elif (
             len({(t.start, t.end) for t in chosen}) > 1 or len({t.gravimeter for t in chosen}) < len(chosen)
         ):
             dialogs.error(
-                self, "Invalid line selection",
-                "All selected lines must contain the same stations and use different gravimeters",
+                self, "Invalid gravity line selection",
+                "All selected gravity lines must contain the same stations and use different gravimeters",
             )
         else:
             self.chosen = [t.line for t in chosen]

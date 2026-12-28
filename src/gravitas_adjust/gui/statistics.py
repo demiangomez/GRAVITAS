@@ -70,7 +70,7 @@ class StatisticsWindow(QWidget):
         self.line_list.currentRowChanged.connect(lambda _: self.line_selected())
         self.line_list.itemClicked.connect(lambda _: self.line_selected())
         self.line_list.itemDoubleClicked.connect(lambda _: self.plot_line())
-        self.line_list.setToolTip("Click to select a line; double click to plot it")
+        self.line_list.setToolTip("Click to select a gravity line; double click to plot it")
         self.instrument_list.currentRowChanged.connect(lambda _: self.fill_stations())
         self.instrument_list.itemClicked.connect(lambda _: self.fill_stations())
         self.instrument_list.itemDoubleClicked.connect(lambda _: self.toggle_instrument())
@@ -80,11 +80,11 @@ class StatisticsWindow(QWidget):
         form = QFormLayout(info)
         self.sigma_label = QLabel()
         self.sigma_label.setObjectName("lblStd")
-        form.addRow("Number of lines:", QLabel(str(len(self.lines))))
+        form.addRow("Number of gravity lines:", QLabel(str(len(self.lines))))
         form.addRow("Number of benchmarks:", QLabel(str(len(self.project.stations))))
         form.addRow("3 sigma of residuals:", self.sigma_label)
-        form.addRow(QLabel("In red: lines with residuals > 3*std"))
-        form.addRow(QLabel("In yellow: lines without closure!"))
+        form.addRow(QLabel("In red: gravity lines with residuals > 3*std"))
+        form.addRow(QLabel("In yellow: gravity lines without closure!"))
         options = QGroupBox("Plot options")
         self.time, self.deltas, self.compare = (
             QRadioButton("Timeline"), QRadioButton("Deltas/res."), QRadioButton("Compare deltas")
@@ -96,7 +96,7 @@ class StatisticsWindow(QWidget):
             row.addWidget(widget)
         row.addStretch(1)
         plot = button("Plot line", "cmdPlot", self.plot_line)
-        plot.setToolTip("Graph of the selected line, with the option chosen here")
+        plot.setToolTip("Graph of the selected gravity line, with the option chosen here")
         plot.setEnabled(bool(self.lines))
         row.addWidget(plot)
         first, second = QHBoxLayout(), QHBoxLayout()
@@ -199,7 +199,7 @@ class StatisticsWindow(QWidget):
 
     def unsaved(self) -> str:
         names = [f"  - {self.lines[row].line_name}" for row in sorted(self.changed)]
-        return "These lines have changes that were not saved:\n" + "\n".join(names) if names else ""
+        return "These gravity lines have changes that were not saved:\n" + "\n".join(names) if names else ""
 
     def save_all(self) -> bool:
         self.save()
@@ -234,7 +234,7 @@ class StatisticsWindow(QWidget):
                 self.lines[row].version = line.version
                 saved.append(row)
         self.changed -= set(saved)
-        self.window().statusBar().showMessage(f"{len(saved)} changed line(s) saved.", 8000)
+        self.window().statusBar().showMessage(f"{len(saved)} changed gravity line(s) saved.", 8000)
 
     # ---------------------------------------------------------------- figures
     def plot_line(self):
@@ -250,7 +250,7 @@ class StatisticsWindow(QWidget):
         if window is None:
             if not force:
                 return
-            window = PlotWindow(f"Information for line {self.lines[row].line_name}", (1250, 780), self)
+            window = PlotWindow(f"Information for gravity line {self.lines[row].line_name}", (1250, 780), self)
             window.destroyed.connect(lambda _=None, row=row: self.plots.pop(row, None))
             self.plots[row] = window
         kind = "time" if self.time.isChecked() else "compare" if self.compare.isChecked() else "deltas"

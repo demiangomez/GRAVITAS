@@ -132,13 +132,13 @@ def _select_sheets(names, file_format, tablet_lines):
             found = re.fullmatch(r"LINE-([^-]+)-(.+?)([FR])(\d+)", name)
             if not found:
                 errors.append(
-                    f'Sheet "{name}": the name must be LINE-<line id>-<gravimeter><F|R><number>, for example '
+                    f'Sheet "{name}": the name must be LINE-<gravity line id>-<gravimeter><F|R><number>, for example '
                     "LINE-12-g101F1."
                 )
             elif not wanted or found[1] in wanted:  # the exact id: L05 does not take the sheets of L05a
                 selected.append((name, found[2].lower(), found[3]))
     if not selected and not errors:
-        errors.append("No sheet of the file matches the selected line(s).")
+        errors.append("No sheet of the file matches the selected gravity line(s).")
     # forward sheets first, each group in the order of the file: a new station takes the offset of its first sheet
     return sorted(selected, key=lambda s: s[2] != "F"), errors
 

@@ -42,7 +42,7 @@ def read_coordinate_file(path, columns=(1, 3, 4, 5)) -> list[tuple[str, float, f
         parts = text.split()
         if len(parts) < max(columns):
             raise GravitasError(
-                "row", f"Line {number} of {path} has {len(parts)} columns; columns [{shown}] are needed."
+                "row", f"Row {number} of {path} has {len(parts)} columns; columns [{shown}] are needed."
             )
         name = parts[columns[0] - 1]
         try:
@@ -52,7 +52,7 @@ def read_coordinate_file(path, columns=(1, 3, 4, 5)) -> list[tuple[str, float, f
         if not 6.3e6 <= math.hypot(*xyz) <= 6.4e6:
             raise GravitasError(
                 "xyz",
-                f"Line {number} of {path} ({name}): columns [{shown[2:]}] are not geocentric X Y Z in metres (distance "
+                f"Row {number} of {path} ({name}): columns [{shown[2:]}] are not geocentric X Y Z in metres (distance "
                 "to the Earth's centre must be about 6.37e6 m).",
             )
         rows.append((name, *xyz))
@@ -67,7 +67,7 @@ def update_coordinates(
     if not project.stations:
         raise GravitasError(
             "empty",
-            "There are no stations in this project yet. Stations are created when lines are loaded. Load the lines "
+            "There are no stations in this project yet. Stations are created when gravity lines are loaded. Load the lines "
             "first (Lines > Add/Edit gravity line), then update their coordinates.",
         )
     known = {s.name.lower(): s for s in project.stations}

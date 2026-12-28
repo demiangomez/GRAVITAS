@@ -98,7 +98,7 @@ def loocv(lines, stations, ag_stations, tested=None, fold_changes=(), progress=N
                 result.sigma_est = float(adjusted.gravity_sigma[index])
             if math.isnan(result.g_est):
                 result.estimable = False
-                result.note = "not estimable: no other active AG station is connected to this station by lines"
+                result.note = "not estimable: no other active AG station is connected to this station by gravity lines"
         except GravitasError as problem:  # this fold is recorded and the others go on
             result.estimable = False
             result.note = f"not adjusted: {problem.message}"
@@ -120,11 +120,11 @@ def _find_line(lines, name: str) -> int:
     if len(found) > 1:
         raise GravitasError(
             "ambiguousLine",
-            f"Line name {name} matches {len(found)} lines; give the file name instead "
+            f"Gravity line name {name} matches {len(found)} lines; give the file name instead "
             f"({', '.join(files[k] for k in found)}).",
         )
     if not found:
-        raise GravitasError("noLine", f"Line {name} is not among the lines of the adjustment.")
+        raise GravitasError("noLine", f"Gravity line {name} is not among the lines of the adjustment.")
     return found[0]
 
 
@@ -135,7 +135,7 @@ def _apply_changes(lines, change: FoldChange):
     if change.lines_off:
         off = {_find_line(lines, name) for name in change.lines_off}
         fold_lines = [line for k, line in enumerate(lines) if k not in off]
-        parts.append("lines off: " + ", ".join(change.lines_off))
+        parts.append("gravity lines off: " + ", ".join(change.lines_off))
     copied = set()
     for line_name, instrument, station_name in change.pairs_off:
         index = _find_line(fold_lines, line_name)
@@ -145,12 +145,12 @@ def _apply_changes(lines, change: FoldChange):
         line = fold_lines[index]
         station = next((s for s in line.stations if s.name.lower() == station_name.lower()), None)
         if station is None:
-            raise GravitasError("station", f"Station {station_name} is not in line {line_name}.")
+            raise GravitasError("station", f"Station {station_name} is not in gravity line {line_name}.")
         instruments = [i for i in line.instruments if instrument == "*" or i.lower() == instrument.lower()]
         if not instruments:
             raise GravitasError(
                 "instrument",
-                f"Gravimeter {instrument} is not in line {line_name} (gravimeters: {', '.join(line.instruments)}).",
+                f"Gravimeter {instrument} is not in gravity line {line_name} (gravimeters: {', '.join(line.instruments)}).",
             )
         for name in instruments:
             line.set_pair_active(name, station, False)

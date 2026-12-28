@@ -529,7 +529,7 @@ class MainWindow(QMainWindow):
                     values = {name: list(pair) for name, pair in draft["values"].items()}
             except (KeyError, TypeError, ValueError, IndexError, AttributeError):
                 continue
-        listed = [f"  - line {line.line_name}{'' if name else ' (new)'}" for name, line in lines.items()]
+        listed = [f"  - gravity line {line.line_name}{'' if name else ' (new)'}" for name, line in lines.items()]
         listed += ["  - values of the absolute gravity stations"] * (values is not None)
         if not listed:
             recovery.clear()
@@ -602,7 +602,7 @@ class MainWindow(QMainWindow):
             dialogs.warning(
                 self, "No gravimeter calibrations",
                 "There are no gravimeter calibrations in this project. Before you start, load the calibration of every "
-                "gravimeter used in your lines.\n\nTo load a calibration, select Instruments > Add/remove/modify "
+                "gravimeter used in your gravity lines.\n\nTo load a calibration, select Instruments > Add/remove/modify "
                 "instrument > New and follow the instructions.",
             )
         return bool(self.project.instruments)
@@ -610,7 +610,7 @@ class MainWindow(QMainWindow):
     def has_lines(self) -> bool:
         if not self.project.lines:
             dialogs.warning(
-                self, "No lines",
+                self, "No gravity lines",
                 "This project has no gravity lines yet. Load lines first (Lines > Add/Edit gravity line).",
             )
         return bool(self.project.lines)
@@ -619,8 +619,8 @@ class MainWindow(QMainWindow):
         if not self.project.stations:
             dialogs.info(
                 self, "No stations",
-                "There are no stations in this project yet. Stations are created when lines are loaded. Load the lines "
-                f"first (Lines > Add/Edit gravity line), then {action}.",
+                "There are no stations in this project yet. Stations are created when gravity lines are loaded. Load the "
+                f"lines first (Lines > Add/Edit gravity line), then {action}.",
             )
         return bool(self.project.stations)
 
@@ -650,13 +650,14 @@ class MainWindow(QMainWindow):
         values = np.array([v for v in values if np.isfinite(v)])
         if not len(values):
             dialogs.info(
-                self, "No lines",
-                f"There are no lines measured with gravimeter {name} in this project yet. Load its lines first (Lines "
-                "> Add/Edit gravity line), then open this window again.",
+                self, "No gravity lines",
+                f"There are no gravity lines measured with gravimeter {name} in this project yet. Load its lines first "
+                "(Lines > Add/Edit gravity line), then open this window again.",
             )
             return
         if len(values) < 2:
-            reason = " (one drift per line: two or more lines measured with this gravimeter)" * (quantity == "drift")
+            one_drift = " (one drift per gravity line: two or more lines measured with this gravimeter)"
+            reason = one_drift * (quantity == "drift")
             dialogs.info(
                 self, "One value only",
                 f"Gravimeter {name} has only one {quantity} value in this project ({values[0]:.4f} {unit}), so no "
@@ -748,7 +749,7 @@ class MainWindow(QMainWindow):
         nodes = network_of(self.project.lines, self.project.stations).nodes()
         if self._export(path, lambda p: count.extend(write_rejected_and_good(p, self.project.lines, nodes))):
             dialogs.tell(
-                self, "KML export", f"KML file written: {path} ({count[0]} rejected and {count[1]} good lines)."
+                self, "KML export", f"KML file written: {path} ({count[0]} rejected and {count[1]} good gravity lines)."
             )
 
     # ------------------------------------------------------------------ tools
@@ -762,14 +763,14 @@ class MainWindow(QMainWindow):
             dialogs.error(
                 self, "Update coordinates",
                 "Open a project first (Folders > Set working folder): the coordinates are updated in the project "
-                "database and lines.",
+                "database and gravity lines.",
             )
             return
         if not self.project.stations:
             dialogs.error(
                 self, "No stations",
-                "This project has no stations yet: they are created when lines are loaded. Load the lines first (Lines > "
-                "Add/Edit gravity line), then their coordinates.",
+                "This project has no stations yet: they are created when gravity lines are loaded. Load the lines first "
+                "(Lines > Add/Edit gravity line), then their coordinates.",
             )
             return
         if not dialogs.run(CoordinatesDialog(self.project, self)):
@@ -795,7 +796,7 @@ class MainWindow(QMainWindow):
             return
         try:
             rows, summary = background.run(
-                self, "Update coordinates", "Updating the stations and their lines...",
+                self, "Update coordinates", "Updating the stations and their gravity lines...",
                 lambda progress: update_coordinates(self.project, path, apply=True),
             )
         except GravitasError as problem:
@@ -803,7 +804,7 @@ class MainWindow(QMainWindow):
             return
         done = sum(r.status == "updated" for r in rows)
         dialogs.tell(
-            self, "Coordinates updated", f"{done} stations updated in the database and in their lines. {summary}"
+            self, "Coordinates updated", f"{done} stations updated in the database and in their gravity lines. {summary}"
         )
 
 

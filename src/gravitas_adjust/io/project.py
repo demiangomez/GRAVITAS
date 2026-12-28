@@ -85,7 +85,7 @@ def line_to_dict(line: GravityLine) -> dict:
         for row in matrix:
             first, second = np.flatnonzero(row == -1), np.flatnonzero(row == 1)
             if len(first) != 1 or len(second) != 1 or np.count_nonzero(row) != 2:
-                raise GravitasError("design", f"Line {line.line_name}: the design of the differences is not valid.")
+                raise GravitasError("design", f"Gravity line {line.line_name}: the design of the differences is not valid.")
             rows.append([int(first[0]), int(second[0])])
         design.append(rows)
     return {
@@ -350,7 +350,7 @@ class Project:
         for line in self.lines:
             found = [o for o in line.observations if o.instrument == name]
             wrong = [o for o in found if not 0 <= o.reading <= limit]
-            outside += [f"line {line.file_name}, station {o.station.name}: {o.reading:.3f}" for o in wrong]
+            outside += [f"gravity line {line.file_name}, station {o.station.name}: {o.reading:.3f}" for o in wrong]
             if found and not wrong:
                 new = line.deep_copy()
                 if new.recalibrate(name, self.instruments[name], calibration) > SAME_GRAVITY:
@@ -382,7 +382,9 @@ class Project:
     def remove_instrument(self, name: str) -> None:
         used = self.lines_using(name)
         if used:
-            raise GravitasError("inUse", f"Gravimeter {name} is used by {len(used)} saved line(s): {', '.join(used)}.")
+            raise GravitasError(
+                "inUse", f"Gravimeter {name} is used by {len(used)} saved gravity line(s): {', '.join(used)}."
+            )
         try:
             (self.folder / "instruments" / f"{name}.json").unlink(missing_ok=True)
         except OSError as problem:
@@ -404,7 +406,7 @@ class Project:
         if saved is not None and saved.version != line.version and not overwrite:
             raise GravitasError(
                 "changedElsewhere",
-                f"Line {line.line_name} was changed and saved in another window after it was opened in this one.",
+                f"Gravity line {line.line_name} was changed and saved in another window after it was opened in this one.",
             )
         newest = self.stations if saved is None else saved.stations
         for station in list(line.stations):
@@ -457,8 +459,8 @@ class Project:
                 except Exception as problem:
                     raise GravitasError(
                         "UpdateBenchmarks",
-                        f"Benchmark {station.name} could not be updated in line {line.line_name} ({problem}). Nothing "
-                        "was saved.",
+                        f"Benchmark {station.name} could not be updated in gravity line {line.line_name} ({problem}). "
+                        "Nothing was saved.",
                     ) from problem
         number, previous = len(self.stations), [(s, s.copy()) for s in self.stations + self.ag_stations]
         for station in stations:

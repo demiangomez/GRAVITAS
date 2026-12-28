@@ -17,7 +17,7 @@ ERROR_TYPES = (
     (
         "the name must be",
         "Sheet names that GRAVITAS does not recognize (Excel file: <gravimeter>-F or <gravimeter>-R; tablet file: "
-        "LINE-<line id>-<gravimeter><F|R><number>)",
+        "LINE-<gravity line id>-<gravimeter><F|R><number>)",
         "",
     ),
     ("station name", "Station names that are not 4 characters long", r'found ("[^"]*")'),
@@ -73,7 +73,7 @@ def calibration_problems(sheets, instruments) -> list[Group]:
         groups.append(
             Group(
                 f"There {'is no calibration file for gravimeter' if one else 'are no calibration files for gravimeters'} "
-                f"{join_names(missing)}, used in the line you are trying to load. To load the calibration "
+                f"{join_names(missing)}, used in the gravity line you are trying to load. To load the calibration "
                 f"{'file' if one else 'files'}, select Instruments > Add/remove/modify instrument > New and follow the "
                 "instructions."
             )
@@ -168,11 +168,12 @@ def _warning_text(line_times, sheets, dropped, offsets, coordinates, warnings, f
         days = [join_names(sorted({f"{t:%Y-%m-%d}" for t in values})) for values in (times, line_times)]
         groups.append(
             Group(
-                "The file you are loading was measured on a different date from the line already in this window",
+                "The file you are loading was measured on a different date from the gravity line already in this window",
                 [
                     f"File you are loading: {days[0]}",
-                    f"Line already in this window: {days[1]}",
-                    "If they are different surveys, close this window without saving and load each file in a new line.",
+                    f"Gravity line already in this window: {days[1]}",
+                    "If they are different surveys, close this window without saving and load each file in a new gravity "
+                    "line.",
                 ],
             )
         )
@@ -183,8 +184,8 @@ def _warning_text(line_times, sheets, dropped, offsets, coordinates, warnings, f
             Group(
                 f"{len(dropped)} measurements of the file you are loading were not added",
                 [
-                    f"{subject} not in the line already in this window, and all the gravimeters of a line must measure "
-                    "the same stations (gravimeters of these measurements: "
+                    f"{subject} not in the gravity line already in this window, and all the gravimeters of a line must "
+                    "measure the same stations (gravimeters of these measurements: "
                     f"{join_names(_unique(instrument for _, instrument in dropped))})."
                 ],
             )
@@ -225,5 +226,5 @@ def _warning_text(line_times, sheets, dropped, offsets, coordinates, warnings, f
     if not groups:
         return ""
     return format_message(
-        f'The measurements of "{file_name}" were added to this line window. Check these %d %s:', groups
+        f'The measurements of "{file_name}" were added to this gravity line window. Check these %d %s:', groups
     )

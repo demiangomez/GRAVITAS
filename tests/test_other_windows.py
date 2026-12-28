@@ -72,7 +72,7 @@ def test_stations(example, answers, dialog_script, tmp_path):
         assert abs(d.station().height - 249.892) < 1e-3 and abs(d.station().lat - 40.3) < 1e-7
         d.fill("sy01")
         press(d, "cmdDeleteBenckmark")
-        assert "in use in line nd01-nd02" in answers.last("info", "Benchmark in use")
+        assert "in use in gravity line nd01-nd02" in answers.last("info", "Benchmark in use")
         press(d, "cmdSelect")
 
     dialog_script.append(edit)
@@ -290,7 +290,7 @@ def test_menus(example, answers, tmp_path):
     assert zipfile.ZipFile(tmp_path / "zero.kmz").read("doc.kml").count(b"<Placemark>") == 1
     answers.give(tmp_path / "lines.kml")
     menu(example, "mnuRejected")
-    assert "0 rejected and 16 good lines" in answers.last("notice", "KML export")
+    assert "0 rejected and 16 good gravity lines" in answers.last("notice", "KML export")
     answers.give(tmp_path / "no_such_folder" / "x.xls")
     menu(example, "mnuExportDatabase")
     answers.last("error", "File not written")
@@ -307,7 +307,7 @@ def test_empty_project(main, answers, dialog_script, tmp_path):
     dialog_script.append(lambda d: d.accept())
     answers.give("Yes")
     assert main.open_folder(tmp_path)
-    for tag, title in (("mnuAdjust", "No lines"), ("cmdLineStats", "No lines"), ("mnuExportDatabase", "No stations"),
+    for tag, title in (("mnuAdjust", "No gravity lines"), ("cmdLineStats", "No gravity lines"), ("mnuExportDatabase", "No stations"),
                        ("mnuInstDrifts", "No gravimeter calibrations"), ("mnuAbsoluteGravity", "No stations"),
                        ("mnuUpdateCoordinates", "No stations")):
         menu(main, tag)
@@ -587,7 +587,7 @@ def test_window_of_the_coordinate_file(example, answers, dialog_script):
     dialog_script.append(look)
     menu(example, "mnuUpdateCoordinates")  # no file is asked: "answers" would fail
     assert "There are 0 stations in this project with no ellipsoidal height. To edit a station" in seen[0]
-    assert "The file must have one station per line" in seen[0]
+    assert "The file must have one row for each station" in seen[0]
     for k, text in enumerate(("There is 1 station in", "There are 2 stations in")):
         example.project.stations[k].has_height = False
         dialog_script.append(look)

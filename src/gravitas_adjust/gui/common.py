@@ -163,17 +163,18 @@ def save_line(parent, project, line) -> bool:
         return True
     except GravitasError as problem:
         if problem.code != "changedElsewhere":
-            dialogs.error(parent, "Line not saved", problem.message)
+            dialogs.error(parent, "Gravity line not saved", problem.message)
             return False
         text = f"{problem.message}\n\nIf you save this one, the changes made in the other window are lost."
-    if dialogs.question(parent, "Line changed in another window", text, ["Save this one", "Cancel"], "Cancel") == "Cancel":
+    title = "Gravity line changed in another window"
+    if dialogs.question(parent, title, text, ["Save this one", "Cancel"], "Cancel") == "Cancel":
         return False
     try:
         with busy():
             project.save_line(line, overwrite=True)
         return True
     except GravitasError as problem:
-        dialogs.error(parent, "Line not saved", problem.message)
+        dialogs.error(parent, "Gravity line not saved", problem.message)
         return False
 
 

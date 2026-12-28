@@ -22,7 +22,7 @@ MOST = 12  # names of lines in a message
 
 
 def count_lines(lines) -> str:
-    return f"{len(lines)} saved line" + ("s" if len(lines) != 1 else "")
+    return f"{len(lines)} saved gravity line" + ("s" if len(lines) != 1 else "")
 
 
 class InstrumentsWindow(QWidget):
@@ -37,7 +37,7 @@ class InstrumentsWindow(QWidget):
         self.new = button("New", "cmdNew", self.create)
         self.remove = button(
             "Remove", "cmdRemove", self.delete,
-            "Remove the selected gravimeter and its calibration file (not allowed while a saved line uses it)",
+            "Remove the selected gravimeter and its calibration file (not allowed while a saved gravity line uses it)",
         )
         self.save = button("Save", "cmdSave", self.store, primary=True)
         row = QHBoxLayout()
@@ -50,7 +50,7 @@ class InstrumentsWindow(QWidget):
         layout = QVBoxLayout(self)
         layout.addLayout(row)
         label = QLabel(
-            "Calibration curve (mGal at counter readings 0, 100, 200, ...; one value per line, or spaces or commas)"
+            "Calibration curve (mGal at counter readings 0, 100, 200, ...; one value per row, or spaces or commas)"
         )
         label.setWordWrap(True)
         layout.addWidget(label)
@@ -129,7 +129,7 @@ class InstrumentsWindow(QWidget):
             values = self.project.instruments[name]  # the box shows three decimals: the table is not rounded by Save
         try:
             lines = background.run(
-                self, "Calibration", f"Checking the lines of gravimeter {name}...",
+                self, "Calibration", f"Checking the gravity lines of gravimeter {name}...",
                 lambda progress: self.project.lines_to_recalibrate(name, values),
             )
             if lines and not self.may_update(name, lines):
@@ -149,7 +149,7 @@ class InstrumentsWindow(QWidget):
                 if hasattr(window.content, "lines_updated"):
                     window.content.lines_updated()
             dialogs.tell(
-                self, "Lines updated",
+                self, "Gravity lines updated",
                 f"The calibration of gravimeter {name} and {count_lines(lines)} were saved. Repeat the network "
                 "adjustment to use them.",
             )
@@ -157,24 +157,24 @@ class InstrumentsWindow(QWidget):
     def may_update(self, name, lines) -> bool:
         """Two confirmations before the saved lines are converted with the new calibration."""
         opened = sorted({
-            line.line_name or "new line" for w in self.main.windows if hasattr(w.content, "unsaved_lines")
+            line.line_name or "new gravity line" for w in self.main.windows if hasattr(w.content, "unsaved_lines")
             for line in w.content.unsaved_lines().values() if name in line.instruments
         })
         if opened:
             dialogs.error(
                 self, "Calibration not saved",
-                f"These lines measured with gravimeter {name} are open with changes that were not saved: "
+                f"These gravity lines measured with gravimeter {name} are open with changes that were not saved: "
                 f"{', '.join(opened)}.\n\nSave them, or close their window without saving, and then save the "
                 "calibration.",
             )
             return False
         names = [line.file_name for line in lines]
         listed = "\n".join(names[:MOST] + ([f"... and {len(names) - MOST} more"] if len(names) > MOST else []))
-        update = "Update the lines"
+        update = "Update the gravity lines"
         answer = dialogs.question(
-            self, "Update the saved lines?",
+            self, "Update the saved gravity lines?",
             f"The new calibration of gravimeter {name} changes {count_lines(lines)} of this project:\n{listed}\n\n"
-            "Do you want to save the calibration and update these lines?\n\nCancel: nothing is saved.",
+            "Do you want to save the calibration and update these gravity lines?\n\nCancel: nothing is saved.",
             [update, "Cancel"], "Cancel",
         )
         if answer != update:
@@ -182,16 +182,16 @@ class InstrumentsWindow(QWidget):
         sure = "Yes, update"
         answer = dialogs.question(
             self, "Are you sure?",
-            f"The readings of gravimeter {name} in {count_lines(lines)} will be converted again with the new "
-            "calibration, and the gravity differences and drifts of these lines will change.\n\nThis action cannot be "
-            "undone.",
+            f"The readings of gravimeter {name} in {count_lines(lines)} will be converted again with the new calibration, "
+            "and the gravity differences and drifts of these gravity lines will change.\n\nThis action cannot be undone.",
             [sure, "Cancel"], "Cancel",
         )
         return answer == sure
 
     def create(self):
         name = dialogs.text(
-            self, "New gravimeter", "Name of the gravimeter, as written in the line files (for example g101):"
+            self, "New gravimeter",
+            "Name of the gravimeter, as written in the files with the gravity readings (for example g101):"
         )
         if name is None:
             return
@@ -234,17 +234,17 @@ class InstrumentsWindow(QWidget):
         if opened and not users:
             dialogs.error(
                 self, "Gravimeter in use",
-                f"Gravimeter {name} was not removed, because line {opened[0]}, open in the window of the gravity lines, "
-                "was measured with it.",
+                f"Gravimeter {name} was not removed, because gravity line {opened[0]}, open in the window of the gravity "
+                "lines, was measured with it.",
             )
             return
         if users:
             dialogs.error(
                 self, "Gravimeter in use",
-                f"Gravimeter {name} was not removed, because these saved lines were measured with it:\n"
-                f"{', '.join(users)}\n\nTheir adjustment needs its calibration. To change the calibration, paste the "
-                "new table and press Save. To remove the gravimeter, first move the files of those lines out of the "
-                "lines folder of the project.",
+                f"Gravimeter {name} was not removed, because these saved gravity lines were measured with "
+                f"it:\n{', '.join(users)}\n\nTheir adjustment needs its calibration. To change the calibration, paste the "
+                "new table and press Save. To remove the gravimeter, first move the files of those gravity lines out of "
+                "the lines folder of the project.",
             )
             return
         answer = dialogs.question(

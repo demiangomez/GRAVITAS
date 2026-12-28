@@ -34,7 +34,7 @@ def test_route(main, answers, dialog_script, tmp_path, qtbot):
         answers.give(EXAMPLE / f"{name}.xlsx")
         press(lines, "cmdLoad")
         press(lines, "cmdSave")
-        answers.last("notice", "Line saved")
+        answers.last("notice", "Gravity line saved")
         press(lines, "cmdNew")
 
     def load_all(dialog):
@@ -47,7 +47,7 @@ def test_route(main, answers, dialog_script, tmp_path, qtbot):
         answers.give(EXAMPLE / f"{name}.xlsx")
         press(lines, "cmdLoadFromTablet")
         press(lines, "cmdSave")
-        answers.last("notice", "Line saved")
+        answers.last("notice", "Gravity line saved")
         press(lines, "cmdNew")
     lines.window().close()
     assert len(main.project.lines) == 16 and len(main.project.stations) == 60

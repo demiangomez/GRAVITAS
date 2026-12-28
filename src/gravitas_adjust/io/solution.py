@@ -111,7 +111,7 @@ def read_solution(path) -> list[SolutionRow]:
     if not lines or lines[0].split() != HEADER:
         raise GravitasError(
             "header",
-            f'{path} is not a GRAVITAS solution file: the first line must be the header "{" ".join(HEADER)}".',
+            f'{path} is not a GRAVITAS solution file: the first row must be the header "{" ".join(HEADER)}".',
         )
     rows, bad = [], []
     for number, line in enumerate((text for text in lines[1:] if text.strip()), start=1):

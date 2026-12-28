@@ -123,9 +123,9 @@ def _result(name, content) -> PppResult:
             records[words[1]] = words[2:]
     missing = [name for name in ("CRD", "X", "Y", "Z", "LAT", "LON", "HGT") if name not in records]
     if missing:
-        raise wrong(f"it has no line(s) POS {', '.join(missing)}")
+        raise wrong(f"it has no row(s) POS {', '.join(missing)}")
     if records["CRD"][2:5] != ["A_PRIORI", "ESTIMATED", "DIFF"]:
-        raise wrong("the columns of its lines POS are not the expected ones")
+        raise wrong("the columns of its rows POS are not the expected ones")
     if texts["MOD"].upper() == "KINEMATIC":
         raise wrong("it was processed as kinematic, and a station needs a static solution")
     try:

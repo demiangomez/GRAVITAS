@@ -42,7 +42,7 @@ def toasts(window):
 def test_notice_does_not_stop_the_work(main, told):
     main.activateWindow()
     focus = QApplication.focusWidget()
-    common.dialogs.tell(main, "Line saved", "The line was saved.")
+    common.dialogs.tell(main, "Gravity line saved", "The gravity line was saved.")
     assert len(toasts(main)) == 1 and QApplication.focusWidget() is focus and QApplication.activeModalWidget() is None
     menu(main, "mnuCompareSolutions")  # the window answers
     assert type(main.windows[0].content) is CompareWindow

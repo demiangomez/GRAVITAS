@@ -336,7 +336,10 @@ class StationsDialog(QDialog):
             return
         name = name.strip().lower()
         if not name or any(c.isspace() for c in name):
-            dialogs.warning(self, "New Benchmark", "Type a name without spaces (4 characters, as in the line files).")
+            dialogs.warning(
+                self, "New Benchmark",
+                "Type a name without spaces (4 characters, as in the files with the gravity readings).",
+            )
             return
         if find_station(self.stations, name) is not None:
             dialogs.warning(self, "New Benchmark", "The name entered already exists in the database")
@@ -353,7 +356,7 @@ class StationsDialog(QDialog):
         used = [line.line_name for line in self.project.lines if find_station(line.stations, name) is not None]
         if used:
             dialogs.info(
-                self, "Benchmark in use", f"This benchmark is in use in line {used[0]}. Remove it and try again!"
+                self, "Benchmark in use", f"This benchmark is in use in gravity line {used[0]}. Remove it and try again!"
             )
             return
         row = self.list.currentRow()
@@ -383,7 +386,7 @@ class StationsDialog(QDialog):
             try:
                 changed = list(self.modified.values())
                 background.run(
-                    self, "Benchmarks", "Updating the stations and their lines...",
+                    self, "Benchmarks", "Updating the stations and their gravity lines...",
                     lambda progress: self.project.update_stations(changed),
                 )
             except GravitasError as problem:
@@ -431,7 +434,7 @@ class CoordinatesDialog(QDialog):
         layout.addSpacing(12)
         for part in (
             self._text("FILE TO LOAD", "caption"),
-            self._text("The file must have one station per line and no header, with the columns separated by spaces:"),
+            self._text("The file must have one row for each station and no header, with the columns separated by spaces:"),
             self.table,
             self._text(
                 "Column 2 must be there, but it is not read (for example, the year). X, Y and Z are geocentric.",

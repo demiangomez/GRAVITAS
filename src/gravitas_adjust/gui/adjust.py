@@ -140,8 +140,9 @@ class AdjustWindow(QWidget):
         box.addWidget(self.ag_list)
         box.addWidget(button("Leave-one-out validation (LOOCV)...", "cmdLoocv", self.run_loocv))
         line_buttons = QHBoxLayout()
-        line_buttons.addWidget(QLabel("Toggle enable/disable line (double-click)"), 1)
-        line_buttons.addWidget(button("T/S", "cmdToggle", self.toggle_all, "Switch every line: on to off, off to on"))
+        line_buttons.addWidget(QLabel("Toggle enable/disable gravity line (double-click)"), 1)
+        every = "Switch every gravity line: on to off, off to on"
+        line_buttons.addWidget(button("T/S", "cmdToggle", self.toggle_all, every))
         line_buttons.addWidget(button("Select from Map...", "cmdSelectMap", self.select_on_map))
         actions = QHBoxLayout()
         actions.addWidget(button("Adjust Network", "cmdAdjust", self.adjust, primary=True))
@@ -264,8 +265,8 @@ class AdjustWindow(QWidget):
         if self.opened_with != self.project_now():
             dialogs.tell(
                 self, "The project changed",
-                "Lines, stations or absolute gravity values were changed after this window was opened, and it still uses "
-                "the ones it had then. Close it and open it again to adjust with the changes.",
+                "Gravity lines, stations or absolute gravity values were changed after this window was opened, and it "
+                "still uses the ones it had then. Close it and open it again to adjust with the changes.",
                 careful=True,
             )
         try:

@@ -139,7 +139,7 @@ def test_clone(window, answers):
     assert len(line.select("g103", Direction.FORWARD)) == 5 and line.status.shape == (3, 5)
     answers.give("g101", "g102")
     press(window, "cmdClone")
-    assert answers.last("error", "Clone not done").startswith("Gravimeter g102 is already in this line")
+    assert answers.last("error", "Clone not done").startswith("Gravimeter g102 is already in this gravity line")
     window.project.instruments["empty"] = np.zeros(1)
     window.names = sorted(window.project.instruments)
     answers.give("g101", "empty")
@@ -152,7 +152,7 @@ def test_replace_station(window, answers, dialog_script):
     answers.give("Yes")
     dialog_script.append(lambda d: (d.fill("sy02"), press(d, "cmdSelect")))
     window.change_cell(1, STATION)
-    assert "already a member of this line" in answers.last("warning", "Benchmark not replaced")
+    assert "already a member of this gravity line" in answers.last("warning", "Benchmark not replaced")
     answers.give("Yes")
     dialog_script.append(lambda d: (d.fill("sy20"), press(d, "cmdSelect")))
     window.change_cell(1, STATION)
@@ -164,7 +164,7 @@ def test_unsaved_changes(window, answers):
     window.comments.setPlainText("windy")
     answers.give("nd02-nd03-2026-03-03")
     press(window, "cmdOpenLine")
-    assert "kept in memory until you close" in answers.last("notice", "Line closed")
+    assert "kept in memory until you close" in answers.last("notice", "Gravity line closed")
     answers.give("nd01-nd02-2026-03-02")
     press(window, "cmdOpenLine")
     assert window.line.comments == "windy" and window.changed
@@ -178,7 +178,7 @@ def test_unsaved_changes(window, answers):
 def test_new_line_questions(window, answers):
     press(window, "cmdNew")
     press(window, "cmdSave")
-    assert "nothing to save" in answers.last("error", "Line not saved")
+    assert "nothing to save" in answers.last("error", "Gravity line not saved")
     path = EXAMPLE / "lines_excel/nd01-nd02-2026-03-02.xlsx"
     answers.give(path)
     press(window, "cmdLoad")
@@ -220,11 +220,11 @@ def cell(sheet, row, column, value):
 @pytest.mark.parametrize(
     "change, title, text",
     [
-        (lambda b: setattr(b["g101-F"], "title", "g101"), "Line not imported", "Sheet names that GRAVITAS does not"),
-        (lambda b: setattr(b["g101-F"], "title", "g999-F"), "Line not imported", "calibration file for gravimeter g999"),
-        (lambda b: cell(b["g101-F"], 2, 1, "abc"), "Line not imported", "not 4 characters long"),
-        (lambda b: cell(b["g101-F"], 2, 2, "02/03/2026 13:00"), "Line not imported", "yyyy-mm-dd HH:MM"),
-        (lambda b: [cell(b["g101-F"], 2, c, 99999) for c in (5, 6, 7)], "Line not imported", "outside the calibration"),
+        (lambda b: setattr(b["g101-F"], "title", "g101"), "Gravity line not imported", "Sheet names that GRAVITAS does not"),
+        (lambda b: setattr(b["g101-F"], "title", "g999-F"), "Gravity line not imported", "calibration file for gravimeter g999"),
+        (lambda b: cell(b["g101-F"], 2, 1, "abc"), "Gravity line not imported", "not 4 characters long"),
+        (lambda b: cell(b["g101-F"], 2, 2, "02/03/2026 13:00"), "Gravity line not imported", "yyyy-mm-dd HH:MM"),
+        (lambda b: [cell(b["g101-F"], 2, c, 99999) for c in (5, 6, 7)], "Gravity line not imported", "outside the calibration"),
         (lambda b: cell(b["g101-F"], 2, 8, "x"), "Import warnings", "not numbers (0 m was used)"),
         (lambda b: cell(b["g101-F"], 2, 8, 1.5), "Import warnings", "Offsets in the file you are loading differ"),
         (lambda b: cell(b["g101-F"], 2, 3, 41), "Import warnings", "Coordinates in the file you are loading differ"),
@@ -234,7 +234,7 @@ def test_file_problems(window, answers, tmp_path, change, title, text):
     answers.give(changed_file(tmp_path, change))
     window.set_line(type(window.line)(), False)
     press(window, "cmdLoad")
-    kind = "error" if title == "Line not imported" else "warning"
+    kind = "error" if title == "Gravity line not imported" else "warning"
     assert text in " ".join(answers.last(kind, title).split())
     assert bool(window.line.observations) == (kind == "warning")
     window.set_line(type(window.line)(), False)
@@ -259,7 +259,7 @@ def test_tablet_refusals(window, answers, dialog_script):
         assert answers.last("error", "Empty selection") == "No gravity lines selected"
         dialog.table.item(0, 7).setCheckState(Qt.CheckState.Checked)
         press(dialog, "LoadButton")
-        answers.last("error", "Invalid Line Selection")
+        answers.last("error", "Invalid Gravity Line Selection")
         dialog.reject()
 
     dialog_script.append(refused)

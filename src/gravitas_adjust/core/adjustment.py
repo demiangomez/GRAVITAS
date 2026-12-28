@@ -119,7 +119,7 @@ class Adjustment:
                 if missing:
                     raise GravitasError(
                         "missingBenchmark",
-                        f"Line {line.line_name} uses station(s) {', '.join(missing)} that are not in the project "
+                        f"Gravity line {line.line_name} uses station(s) {', '.join(missing)} that are not in the project "
                         "database. Add them in the benchmark window or correct the line.",
                     )
                 if len(deltas) != design.shape[0]:
@@ -157,7 +157,7 @@ class Adjustment:
         if orphans:
             new.warnings.append(
                 f"{len(orphans)} station(s) are not tied to any active AG station (they are in a separate part of the "
-                "network or only in switched-off lines); they are left out of the adjustment (no gravity value): "
+                "network or only in switched-off gravity lines); they are left out of the adjustment (no gravity value): "
                 + ", ".join(orphans[:30])
             )
         left_out = set(orphans)
@@ -172,7 +172,7 @@ class Adjustment:
             raise GravitasError(
                 "noRedundancy",
                 f"The network has no redundancy (degrees of freedom = {redundancy}): every gravity difference is needed "
-                "to reach a station, so the uncertainties cannot be estimated. Add lines that close loops, more "
+                "to reach a station, so the uncertainties cannot be estimated. Add gravity lines that close loops, more "
                 "gravimeters, or more AG stations.",
             )
         rows = np.flatnonzero(used_rows)
@@ -193,7 +193,7 @@ class Adjustment:
             new.warnings.append(
                 f"The adjustment did not pass the chi-square test after {new.iterations} reweighting iterations "
                 f"(variance of unit weight {new.sigma_0:.3f}, degrees of freedom {new.dof}). The uncertainties may not "
-                "be reliable; check the outliers and the lines with large residuals."
+                "be reliable; check the outliers and the gravity lines with large residuals."
             )
 
         # results in the order of the stations of the project; NaN for stations left out
@@ -218,9 +218,9 @@ class Adjustment:
         raise GravitasError(
             "notSolvable",
             "The network cannot be adjusted because some uncertainties are far too large or too small compared with the "
-            f"others. AG stations (mGal): {stations}. Gravimeters, from the residuals of their lines (mGal): "
+            f"others. AG stations (mGal): {stations}. Gravimeters, from the residuals of their gravity lines (mGal): "
             f"{gravimeters}. AG uncertainties are usually a few microGal (0.002 mGal): correct them in the absolute "
-            "gravity window. For a gravimeter, check the readings and the calibration of its lines.",
+            "gravity window. For a gravimeter, check the readings and the calibration of its gravity lines.",
         )
 
     def _check(self, constraints) -> None:
@@ -268,9 +268,9 @@ class Adjustment:
                 uses = [line.line_name for line in self.lines if name in line.instruments]
                 raise GravitasError(
                     "aprioriSigma",
-                    f"The a priori uncertainty of gravimeter {name} cannot be estimated (it is {sigma:g} mGal from "
-                    f"{count} line residual(s)). This happens when the gravimeter is used only in lines without "
-                    "redundancy (for example a two-way line with two stations). Add lines with more stations for this "
+                    f"The a priori uncertainty of gravimeter {name} cannot be estimated (it is {sigma:g} mGal from {count} "
+                    "gravity line residual(s)). This happens when the gravimeter is used only in lines without redundancy "
+                    "(for example a two-way line with two stations). Add gravity lines with more stations for this "
                     "gravimeter or switch off its lines (double-click them in the list of lines of this window): "
                     f"{', '.join(uses)}.",
                 )

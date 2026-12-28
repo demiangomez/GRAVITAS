@@ -271,7 +271,7 @@ class LineWindow(QWidget):
 
     def refresh(self, row=-1):
         """Show the line as it is now."""
-        kind = "modifying" if self.from_project else "New Line"
+        kind = "modifying" if self.from_project else "New Gravity Line"
         self.heading.setText(f"Gravity Line - {kind}: {self.line.line_name}")
         used = {k: MARK for k, name in enumerate(self.names) if name in self.line.instruments}
         fill_list(self.instrument_list, self.names, colours=used, current=self.instrument_list.currentRow())
@@ -339,7 +339,7 @@ class LineWindow(QWidget):
 
     def compare(self):
         if self.line.instruments:
-            self.comparison = PlotWindow(f"Instrument comparison for line {self.line.line_name}", (900, 500), self)
+            self.comparison = PlotWindow(f"Instrument comparison for gravity line {self.line.line_name}", (900, 500), self)
             plot_comparison(self.comparison.figure.add_subplot(), self.line)
             self.comparison.show()
 
@@ -359,15 +359,15 @@ class LineWindow(QWidget):
             if self.changed:
                 self.in_memory[self.line.file_name] = self.line
                 dialogs.tell(
-                    self, "Line closed",
-                    f"Changes to line {self.line.line_name} that you did not save are kept in memory until you close "
-                    "this window. To keep them in the project, open the line again and press Save.", careful=True,
+                    self, "Gravity line closed",
+                    f"Changes to gravity line {self.line.line_name} that you did not save are kept in memory until you "
+                    "close this window. To keep them in the project, open the line again and press Save.", careful=True,
                 )
         elif self.changed and self.line.observations:
             answer = dialogs.question(
                 self, "Save changes?",
-                "Do you want to save the current new line? If you answer No, all changes to the current new line will "
-                "be lost!",
+                "Do you want to save the current new gravity line? If you answer No, all changes to the current new line "
+                "will be lost!",
                 ["Yes", "No", "Cancel"], "Cancel",
             )
             if answer == "Cancel" or (answer == "Yes" and not self._write()):
@@ -384,12 +384,12 @@ class LineWindow(QWidget):
         names = [line.file_name for line in self.project.lines]
         if not names:
             dialogs.info(
-                self, "No saved lines",
-                "This project has no saved lines yet. Load a line (Load from XLSX or Load file from tablet) and press "
-                "Save line; then it can be opened here.",
+                self, "No saved gravity lines",
+                "This project has no saved gravity lines yet. Load a line (Load from XLSX or Load file from tablet) and "
+                "press Save line; then it can be opened here.",
             )
             return
-        k = dialogs.choose(self, "Open line", "Select a line", names)
+        k = dialogs.choose(self, "Open line", "Select a gravity line", names)
         if k is not None:
             line = self.in_memory.get(names[k]) or self.project.lines[k].deep_copy()
             self.set_line(line, True)
@@ -402,8 +402,10 @@ class LineWindow(QWidget):
         return lines
 
     def unsaved(self) -> str:
-        names = [f"  - {line.line_name}{'' if name else ' (new line)'}" for name, line in self.unsaved_lines().items()]
-        return "These lines have changes that were not saved:\n" + "\n".join(names) if names else ""
+        names = [
+            f"  - {line.line_name}{'' if name else ' (new gravity line)'}" for name, line in self.unsaved_lines().items()
+        ]
+        return "These gravity lines have changes that were not saved:\n" + "\n".join(names) if names else ""
 
     def save_all(self) -> bool:
         if self.changed and self.line.observations and not self._write():
@@ -429,12 +431,12 @@ class LineWindow(QWidget):
 
     def _write(self) -> bool:
         if not self.line.observations:
-            dialogs.error(self, "Line not saved", "The line has no observations; there is nothing to save.")
+            dialogs.error(self, "Gravity line not saved", "The gravity line has no observations; there is nothing to save.")
             return False
         path = self.project.line_path(self.line)
         if not self.line.file_name and path.exists():
             answer = dialogs.question(
-                self, "Save line", f"The line file {path} already exists. Overwrite?", ["Yes", "No"], "No"
+                self, "Save line", f"The gravity line file {path} already exists. Overwrite?", ["Yes", "No"], "No"
             )
             if answer != "Yes":
                 return False
@@ -449,8 +451,9 @@ class LineWindow(QWidget):
         if self._write():
             self.refresh(self.table.currentRow())
             dialogs.tell(
-                self, "Line saved",
-                f"The line {self.line.line_name} was saved to this project (file lines/{self.line.file_name}.json).",
+                self, "Gravity line saved",
+                f"The gravity line {self.line.line_name} was saved to this project (file "
+                f"lines/{self.line.file_name}.json).",
             )
 
     def comments_edited(self):
@@ -498,8 +501,8 @@ class LineWindow(QWidget):
         if find_station(self.line.stations, chosen.name) is not None and len(self.line.directions) > 1:
             dialogs.warning(
                 self, "Benchmark not replaced",
-                "You are trying to replace a benchmark with a benchmark that is already a member of this line. This "
-                "could lead to inconsistencies during delta estimation in lines with forward and reverse directions. "
+                "You are trying to replace a benchmark with a benchmark that is already a member of this gravity line. "
+                "This could lead to inconsistencies during delta estimation in lines with forward and reverse directions. "
                 "The change will not be performed. If you want to edit the coordinate of an existing benchmark go to "
                 "Lines -> Benchmarks -> Add/Edit/Remove benchmarks.",
             )
@@ -592,10 +595,10 @@ class LineWindow(QWidget):
 
     def ask_conversion(self) -> str:
         answer = dialogs.question(
-            self, "About to convert line",
-            "You are about to add an observation to a reverse-only line, thus transforming this line into a two-way "
-            "line. To do this, the observations in the reverse line have to exist in the forward. Do you want to copy "
-            "and flip the current reverse observations to the forward direction? Or do you want to transfer all "
+            self, "About to convert gravity line",
+            "You are about to add an observation to a reverse-only gravity line, thus transforming this line into a "
+            "two-way line. To do this, the observations in the reverse line have to exist in the forward. Do you want to "
+            "copy and flip the current reverse observations to the forward direction? Or do you want to transfer all "
             "observations to the forward direction? (In this case, the timestamps will not be modified)",
             ["Copy and Flip", "Transfer forward", "Cancel"], "Cancel",
         )
@@ -625,15 +628,15 @@ class LineWindow(QWidget):
         if len({o.station.name for o in found}) < len(found):
             dialogs.warning(
                 self, "Copy and flip",
-                "This line contains a direction with more than one observation in one or more benchmarks. This "
+                "This gravity line contains a direction with more than one observation in one or more benchmarks. This "
                 "operation is not allowed on this type of lines",
             )
             return
         here, there = direction.label, direction.flipped.label
         answer = dialogs.question(
             self, "Copy and flip",
-            f"You are about to copy and flip all the observations from the {here} line to the {there} line. Are you "
-            f"sure? You will be requested to enter the datetime of the first observation in the {there} line.",
+            f"You are about to copy and flip all the observations from the {here} gravity line to the {there} line. Are "
+            f"you sure? You will be requested to enter the datetime of the first observation in the {there} gravity line.",
             ["Yes", "No"], "No",
         )
         if answer != "Yes":
@@ -657,8 +660,8 @@ class LineWindow(QWidget):
         if not self.line.instruments:
             dialogs.info(
                 self, "Nothing to clone",
-                "This line has no observations yet, so there is no gravimeter to clone. Load a line first (Load from "
-                "XLSX, Load file from tablet or Open line).",
+                "This gravity line has no observations yet, so there is no gravimeter to clone. Load a line first (Load "
+                "from XLSX, Load file from tablet or Open line).",
             )
             return
         source = dialogs.choose(self, "Clone instrument", "Select an instrument to clone from", self.line.instruments)
@@ -670,7 +673,7 @@ class LineWindow(QWidget):
         origin, name = self.line.instruments[source], self.names[target]
         if name in self.line.instruments:
             dialogs.error(
-                self, "Clone not done", f"Gravimeter {name} is already in this line; clone to another gravimeter."
+                self, "Clone not done", f"Gravimeter {name} is already in this gravity line; clone to another gravimeter."
             )
             return
         previous = self.line.status_by_name()
@@ -729,7 +732,7 @@ class LineWindow(QWidget):
             with busy():
                 text = import_sheets(self.line, self.project, sheets, errors, warnings, Path(path).name)
         except GravitasError as problem:
-            dialogs.error(self, "Line not imported", problem.message)
+            dialogs.error(self, "Gravity line not imported", problem.message)
             return
         self._changed()
         if text:

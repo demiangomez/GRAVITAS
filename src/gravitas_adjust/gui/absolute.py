@@ -25,8 +25,8 @@ from .map_view import MapView
 LOWEST = 978032.5 - 0.3086 * 9000 - 500
 HIGHEST = 983218.5 + 500
 NO_STATIONS = (
-    "There are no stations in this project yet. Stations are created when lines are loaded (Lines > Add/Edit gravity "
-    "line)."
+    "There are no stations in this project yet. Stations are created when gravity lines are loaded (Lines > Add/Edit "
+    "gravity line)."
 )
 
 
@@ -95,8 +95,8 @@ class AbsoluteWindow(QWidget):
         if not self.project.stations:
             dialogs.warning(
                 self, "No stations",
-                "There are no stations in this project yet.\n\nStations are created when lines are loaded. Load the "
-                "lines first (Lines > Add/Edit gravity line), then add the absolute gravity stations here.",
+                "There are no stations in this project yet.\n\nStations are created when gravity lines are loaded. Load "
+                "the lines first (Lines > Add/Edit gravity line), then add the absolute gravity stations here.",
             )
 
     def fill(self, current=None):

@@ -73,7 +73,7 @@ def edit_absolute(main, answers):
     control(window, "txtAbsGrav").setText("980114.5")  # typed, without pressing Save value
 
 
-UPDATED = ("Update the lines", "Yes, update")
+UPDATED = ("Update the gravity lines", "Yes, update")
 
 
 def edit_calibration(main, answers):
@@ -140,7 +140,7 @@ def test_new_line_already_saved_does_not_ask(example, answers):
     press(window, "cmdSave")
     press(window, "cmdNew")
     window.window().close()
-    assert answers.said[-1][1] == "Line saved"
+    assert answers.said[-1][1] == "Gravity line saved"
 
 
 def test_stations_dialog_asks(example, answers):
@@ -231,7 +231,7 @@ def test_killed_program_gives_the_work_back(main, answers, saved_example, tmp_pa
     answers.give("Recover")
     assert main.open_folder(folder)
     text = answers.last("question", "Work that was not saved")
-    assert "line nd01-nd02" in text and "absolute gravity" in text and text.count("  - line") == 2
+    assert "line nd01-nd02" in text and "absolute gravity" in text and text.count("  - gravity line") == 2
     assert contents(folder) == before  # nothing in the project until the user saves
     lines = next(w.content for w in main.windows if isinstance(w.content, LineWindow))
     absolute = next(w.content for w in main.windows if isinstance(w.content, AbsoluteWindow))
@@ -390,7 +390,7 @@ def test_line_window_after_a_full_disk(example, answers, monkeypatch):
     with monkeypatch.context() as patch:
         patch.setattr(safe_files, "_write_new", full)
         press(window, "cmdSave")
-        assert "No space left" in answers.last("error", "Line not saved")
+        assert "No space left" in answers.last("error", "Gravity line not saved")
         answers.give("Save")
         window.window().close()  # it could not be saved: the window stays
     assert window.changed and example.windows and contents(example.project.folder) == before
@@ -501,7 +501,7 @@ def test_read_only_folder(main, answers, saved_example, tmp_path):
         answers.last("warning", "Read-only project")
         window = change_line(main, answers)
         press(window, "cmdSave")
-        assert "cannot be written" in answers.last("error", "Line not saved")
+        assert "cannot be written" in answers.last("error", "Gravity line not saved")
         main.keep_drafts()  # not possible either, and it is not an error
     finally:
         for place in places:
@@ -539,7 +539,7 @@ def test_line_changed_in_two_windows(example, answers):
     assert lines._write()
     answers.give("Cancel")
     statistics.save()
-    assert "changed and saved in another window" in answers.last("question", "Line changed in another window")
+    assert "changed and saved in another window" in answers.last("question", "Gravity line changed in another window")
     assert Project.open(example.project.folder).lines[0].comments.startswith("written") and statistics.changed == {0}
     answers.give("Save this one")
     statistics.save()

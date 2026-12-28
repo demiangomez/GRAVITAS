@@ -17,7 +17,7 @@ from gravitas_adjust.gui.statistics import StatisticsWindow
 from gravitas_adjust.io.line_file import read_line_file
 from gravitas_adjust.io.project import Project
 
-UPDATE, SURE = "Update the lines", "Yes, update"
+UPDATE, SURE = "Update the gravity lines", "Yes, update"
 
 
 def contents(folder):
@@ -47,8 +47,8 @@ def test_the_lines_are_as_if_they_were_imported_with_the_new_calibration(example
     answers.give(UPDATE, SURE)
     press(w, "cmdSave")
     questions = [s for s in answers.said if s[0] == "question"]
-    assert [q[1] for q in questions] == ["Update the saved lines?", "Are you sure?"]
-    assert "16 saved lines" in questions[0][2] and "cannot be undone" in questions[1][2]
+    assert [q[1] for q in questions] == ["Update the saved gravity lines?", "Are you sure?"]
+    assert "16 saved gravity lines" in questions[0][2] and "cannot be undone" in questions[1][2]
 
     new = Project.create(tmp_path / "imported_again", "")
     for name, old in example.project.instruments.items():

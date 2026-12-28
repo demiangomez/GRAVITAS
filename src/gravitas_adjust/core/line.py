@@ -79,7 +79,7 @@ class GravityLine:
         for index, candidate in enumerate(self.stations):
             if candidate is station:
                 return index
-        raise GravitasError("station", f"Station {station.name} is not in line {self.line_name}.")
+        raise GravitasError("station", f"Station {station.name} is not in gravity line {self.line_name}.")
 
     def is_active(self, observation: Observation) -> bool:
         return bool(self.status[self.instruments.index(observation.instrument), self._station_index(observation.station)])
@@ -320,7 +320,7 @@ class GravityLine:
         if find_station(self.stations, observation.station.name) is None:
             if len(self.instruments) > 1:
                 warn(
-                    "This line has more than one instrument and the selected benchmark is not part of the other "
+                    "This gravity line has more than one instrument and the selected benchmark is not part of the other "
                     "instrument(s)!"
                 )
                 self.observations.pop()
