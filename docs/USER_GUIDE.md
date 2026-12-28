@@ -157,7 +157,7 @@ Press **Gravity lines** in the main window.
 ![Gravity line window with a line loaded from Excel.](user_guide_images/04_gravity_line_window.png)
 
 1. **Load from XLSX**: choose an Excel file, or
-2. **Load file from tablet**: choose a tablet file and select the gravity lines to load (see "Gravity lines from the tablet", below).
+2. **Load file from tablet**: choose a tablet file and select the gravity lines to load (see [Gravity lines from the tablet](#gravity-lines-from-the-tablet)).
 3. **Instrument**: select a gravimeter. The gravimeters of this gravity line are in red.
 4. **Direction**: select **Forward** or **Reverse**.
 5. **Table of readings**: type in a cell to correct it. Untick **Active?** to leave an observation out.
@@ -250,7 +250,7 @@ Press **Absolute gravity** in the main window.
 
 ## 8. Adjust the network
 
-GRAVITAS combines the gravity differences of all the gravity lines with the AG values in a least-squares adjustment (Sobrero et al. 2024).
+GRAVITAS combines the gravity differences of all the gravity lines with the AG values in a least-squares adjustment ([Sobrero et al. 2024](#references)).
 
 Press **Network adjustment** in the main window.
 
@@ -276,7 +276,7 @@ A second window shows the histograms of the residuals. **View Solution** shows t
 
 ## 9. Validate the network adjustment (LOOCV)
 
-The leave-one-out cross-validation (LOOCV) evaluates the network adjustment by comparison with the AG values (Sobrero et al. 2024, 2025). GRAVITAS removes the AG value of one station, adjusts the network again with the other AG values, and compares the adjusted gravity at that station with its AG value. GRAVITAS repeats this test for each active AG station.
+The leave-one-out cross-validation (LOOCV) evaluates the network adjustment by comparison with the AG values ([Sobrero et al. 2024, 2025](#references)). GRAVITAS removes the AG value of one station, adjusts the network again with the other AG values, and compares the adjusted gravity at that station with its AG value. GRAVITAS repeats this test for each active AG station.
 
 1. Press **Leave-one-out validation (LOOCV)...** in the adjustment window.
 2. Choose where to save the table. The figure is saved next to it, with the same name.
@@ -403,7 +403,7 @@ The first row can be a header. GRAVITAS does not read the header as data, and sh
 - +0.3 m: the marker is buried 0.3 m below the ground;
 - 0 m: the coordinates are already reduced to the ground.
 
-GRAVITAS keeps one offset for each station: the first one that it reads (Sobrero et al. 2024, Supplementary Information).
+GRAVITAS keeps one offset for each station: the first one that it reads ([Sobrero et al. 2024](#references), Supplementary Information).
 
 ### Coordinates file
 
@@ -557,7 +557,7 @@ Do not copy `.mat` files to the folder of the new project: GRAVITAS does not rea
 
 ## E. Maps, geoid grid and LOOCV from Python
 
-**Maps.** The relief is SRTM15+ or, when it is not available, ETOPO1 (Amante and Eakins 2009), both from NOAA. GRAVITAS downloads the relief of a region the first time that it draws the region, and keeps a copy. To avoid the download, set the environment variable `GRAVITAS_NO_DOWNLOAD` to 1.
+**Maps.** The relief is SRTM15+ or, when it is not available, ETOPO1 ([Amante and Eakins 2009](#references)), both from NOAA. GRAVITAS downloads the relief of a region the first time that it draws the region, and keeps a copy. To avoid the download, set the environment variable `GRAVITAS_NO_DOWNLOAD` to 1.
 
 **Geoid grid.** GRAVITAS uses the 1 x 1 arc-minute EGM2008 grid of NGA, which takes 933 MB of disk space. If you already have the file `Und_min1x1_egm2008_isw=82_WGS84_TideFree_SE`, press **Choose the file...** when GRAVITAS asks for it.
 

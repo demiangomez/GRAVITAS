@@ -273,6 +273,10 @@ def check(guide=GUIDE, pdf=PDF) -> list[str]:
     for loose in re.findall(r"\b(?:Sections?|Appendix) [0-9A-Z]\w?\b", linked):
         if loose != "Appendix B":
             problems.append(f"REFERENCE without a link: {loose}")
+    for loose in re.findall(r"[A-Z]\w+ (?:et al\.|and [A-Z]\w+),? \(?(?:19|20)\d\d", linked.split("\n## References")[0]):
+        problems.append(f"CITATION without a link to the references: {loose}")
+    for shown in re.findall(r'see "([^"]+)"(?! in )', linked):
+        problems.append(f"REFERENCE without a link: {shown}")
     table = text.split("### Files of the example", 1)[-1].split("\n## ", 1)[0]
     for name in re.findall(r"`gravitas_example/([^`]+)`", text) + re.findall(r"(?m)^\| `([^`]+)`", table):
         if not (package() / "data" / "example" / name).exists():

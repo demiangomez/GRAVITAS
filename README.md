@@ -74,7 +74,7 @@ any error message. The Issues page is public.
 
 ## Authors
 
-Demián D. Gómez, Franco S. Sobrero, Kevin Ahlgren and Michael G. Bevis. To cite GRAVITAS, see `CITATION.cff`.
+Franco S. Sobrero, Demián D. Gómez, Kevin Ahlgren and Michael G. Bevis. To cite GRAVITAS, see `CITATION.cff`.
 
 ## Use of AI tools
 

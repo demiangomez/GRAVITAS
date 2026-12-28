@@ -16,6 +16,7 @@ DOCS = Path(__file__).resolve().parent
 TOP, BOTTOM = 59, 54  # points: margins of template.typ (2.1 and 1.9 cm)
 sys.path.insert(0, str(DOCS.parent / "tools"))
 
+from check_guide_pdf import check_pdf  # noqa: E402
 from check_user_guide import GUIDE, PDF, contents_of, fingerprint  # noqa: E402
 
 
@@ -85,6 +86,10 @@ def main() -> int:
     if wrong := layout_problems(PDF):
         PDF.unlink()
         print("LAYOUT of the PDF (it was not kept):", *wrong, sep="\n  ")
+        return 1
+    if wrong := check_pdf(GUIDE, PDF):
+        PDF.unlink()
+        print("PDF different from the text (it was not kept):", *wrong, sep="\n  ")
         return 1
     pages = len(re.findall(rb"/Type\s*/Page\b", PDF.read_bytes()))
     print(f"{PDF.name}: {pages or 'unknown number of'} pages")

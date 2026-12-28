@@ -18,7 +18,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering",
 ]
-authors = [{ name = "Demián D. Gómez" }, { name = "Franco S. Sobrero" }, { name = "Kevin Ahlgren" }, { name = "Michael G. Bevis" }]
+authors = [{ name = "Franco S. Sobrero" }, { name = "Demián D. Gómez" }, { name = "Kevin Ahlgren" }, { name = "Michael G. Bevis" }]
 # the lowest versions are tested in every push (job oldest); matplotlib before 3.10.7 draws in windows already closed
 dependencies = [
     "numpy>=1.26",
@@ -32,7 +32,7 @@ dependencies = [
 
 [project.optional-dependencies]
 matlab = ["mat-io>=1.0.2"]
-test = ["pytest>=9", "pytest-qt>=4.4", "mat-io>=1.0.2", "psutil>=6"]
+test = ["pytest>=9", "pytest-qt>=4.4", "mat-io>=1.0.2", "psutil>=6", "pymupdf>=1.28.2"]
 
 [project.scripts]
 gravitas = "gravitas_adjust.app:main"

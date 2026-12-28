@@ -66,6 +66,10 @@ BAD = {
     "a link to nowhere": ("(#6-load-the-station-coordinates)", "(#6-load-the-coordinates)", "LINK"),
     "a link to another section": ("[Section 12](#12-benchmarks)", "[Section 12](#11-line-statistics)", "LINK"),
     "a section without a link": ("The same windows are in the menus.", "See Section 5.", "REFERENCE"),
+    "a citation without a link": ("([Sobrero et al. 2024](#references))", "(Sobrero et al. 2024)", "CITATION"),
+    "a part of a section without a link": (
+        "see [Gravity lines from the tablet](#gravity-lines-from-the-tablet)", 'see "Gravity lines from the tablet"', "REFERENCE"
+    ),
     "a section that is not in the contents": ("- [12. Benchmarks](#12-benchmarks)\n", "", "CONTENTS"),
     "a section out of order": ("## 7. Enter", "## 8. Enter", "SECTIONS"),
     "a section without a picture": ("![Benchmarks window.](user_guide_images/12_benchmarks_window.png)", "", "IMAGE"),
