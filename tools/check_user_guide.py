@@ -80,6 +80,7 @@ AMBIGUOUS = {  # what the user of the guide marked, and what to write instead
     r"the work\b": "say which work",
     r"validat\w+ (?:of )?(?:the|each|all the) AG stations?|AG stations? pass|stations? passe?s?\b":
         "the LOOCV validates the network adjustment; the AG stations are the reference",
+    r"(?:not want to|without) install(?:ing)? Python|do not need Python": "GRAVITAS always uses Python: say who installs it",
     r"look around|tells? you|Everything starts": "informal",
 }
 

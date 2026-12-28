@@ -26,8 +26,8 @@ conda activate gravitas
 pip install gravitas-adjust
 ```
 
-If you do not have Python, or if `pip` shows an error, the [user guide](docs/USER_GUIDE.md#1-install-gravitas) explains how to
-install Python, or how to install GRAVITAS with `uv`, a free program that also downloads Python.
+If you do not have Python, or if `pip` shows an error, see [Install GRAVITAS](docs/USER_GUIDE.md#1-install-gravitas) in the user
+guide.
 
 ## Use
 

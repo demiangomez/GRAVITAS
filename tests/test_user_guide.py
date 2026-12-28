@@ -55,6 +55,7 @@ BAD = {
     "field files": ("the Excel or tablet files with the gravity readings (", "the field files (", 'TERMS: "field files"'),
     "what you did": ("describe the problem, the steps", "write what you did, the steps", 'TERMS: "what you did"'),
     "a new one": ("open a new window, and install", "open a new one, and install", 'TERMS: "new one"'),
+    "Python is always installed": ("If `pip` shows an error, install", "If you do not want to install Python, install", "TERMS: "),
     "the LOOCV does not validate the stations": (
         "**: validate the network adjustment (", "**: validate the AG stations (", "TERMS: "
     ),

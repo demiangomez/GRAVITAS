@@ -75,7 +75,7 @@ GRAVITAS runs on macOS, Windows and Linux. It needs Python 3.11, 3.12 or 3.13. Y
 
 ### Install GRAVITAS with uv
 
-If `pip` shows an error, or if you do not want to install Python, use `uv`. It is a free program that also downloads the Python that GRAVITAS needs.
+If `pip` shows an error, install GRAVITAS with `uv`, a free program that installs Python programs. If the computer does not have Python 3.13, `uv` downloads it.
 
 1. Open the Terminal (macOS, Linux) or PowerShell (Windows) and install `uv`.
 
