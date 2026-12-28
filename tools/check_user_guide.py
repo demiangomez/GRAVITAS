@@ -10,6 +10,8 @@ What it checks:
   clarity     every message of Appendix B says what happened and what to do; what to do names a button, a window, a section or
               a file; no "it", "them", "one" or "ones", because the reader has to guess what they are; nowhere a sentence
               such as "GRAVITAS writes them" or "It replaces all"
+  terms       "line" alone only when "gravity line" is in the same sentence or in the one before, because it can also be a line of
+              text; words of AMBIGUOUS, which the readers did not understand or found informal
   references  a link says the section where it goes; the files of the example exist
   length      not more than WORDS words, and no paragraph of more than LONGEST words
   PDF         made from this text and these images
@@ -27,7 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE = ROOT / "docs" / "USER_GUIDE_v2.md"
 PDF = ROOT / "docs" / "GRAVITAS_user_guide_v2.pdf"
-WORDS, LONGEST = 6300, 75
+WORDS, LONGEST = 6800, 75
 WINDOWS = range(2, 14)  # sections that explain a window
 EMPHASIS = {"UTC", "mGal", "ellipsoidal heights (WGS84)"}  # bold for its importance, not a name of the program
 NO_NAME = {"Table of readings", "Graph", "Results", "Map", "Summary",  # parts of a window that have no title in it
@@ -67,6 +69,42 @@ def clarity(sections) -> list[str]:
                     problems.append(f"CLARITY: {name} of {cells[0]} is not a complete sentence")
             if not re.search(r"\*\*.+?\*\*|\]\(#|`|\bwindow\b|\bfield notes\b", cells[2]):
                 problems.append(f"CLARITY: What to do of {cells[0]} does not name a button, a window, a section or a file")
+    return problems
+
+
+AMBIGUOUS = {  # what the user of the guide marked, and what to write instead
+    r"field files?": "say which file: the Excel or tablet file of the gravity line, the coordinate file ...",
+    r"what you did": "the steps that you followed",
+    r"(?:a|the|another|other|new|old|expected|selected|stored|last|next) ones?(?=[.,;:)]| and\b| in\b| at\b| with\b)": "name the thing",
+    r"(?:one|it) of its\b": "name the thing",
+    r"the work\b": "say which work",
+    r"look around|tells? you|Everything starts": "informal",
+}
+
+
+def sentences(text) -> list[str]:
+    return re.split(r"(?<=[.:;?!])\s+", text)
+
+
+def terms(sections) -> list[str]:
+    """Words with two meanings. Each paragraph, step and cell is read alone: the reader can start there."""
+    problems = []
+    for title, body in sections:
+        if title in ("Contents", "References"):
+            continue
+        units = re.split(r"\n\s*\n|\n(?=[> ]*(?:\||- |\d+\. |#))", body)
+        for unit in [cell for unit in units for cell in (unit.split(" | ") if "|" in unit else [unit])]:
+            # the names of the program, the messages, the files and the links are as they are
+            plain = re.sub(r'\*\*.+?\*\*|`[^`]*`|\]\([^)]*\)|"[^"]*"', " _ ", unit).replace("Line statistics", "_")
+            before = ""
+            for sentence in sentences(plain):
+                bare = re.search(r"(?i)(?<!gravity )\blines?\b", sentence)
+                if bare and not re.search(r"(?i)gravity lines?\b", before + " " + sentence[: bare.start()]):
+                    problems.append(f'TERMS: "line" alone in section {title}: {" ".join(sentence.split())[:90]}')
+                before = sentence
+            for pattern, use in AMBIGUOUS.items():
+                if found := re.search(rf"(?i)\b(?:{pattern})", plain):
+                    problems.append(f'TERMS: "{found[0]}" in section {title}: {use}')
     return problems
 
 
@@ -217,7 +255,7 @@ def check(guide=GUIDE, pdf=PDF) -> list[str]:
         if not any(all(p in t for p in pieces) for t in all_texts):
             problems.append(f'MESSAGE not in the program: "{message}"')
 
-    problems += clarity(sections)
+    problems += clarity(sections) + terms(sections)
 
     # references
     for label, target in re.findall(r"\[([^\]]+)\]\(#([^)]+)\)", without_code(text)):

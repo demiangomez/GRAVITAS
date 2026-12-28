@@ -23,10 +23,10 @@ def test_the_guide_passes():
 ANSWER = re.search(r'(?m)^\| "Work that was not saved" .*$', TEXT)[0]
 
 BAD = {
-    "a button that does not exist": ("**Save line**: write", "**Store line**: write", "NUMBERS"),
+    "a button that does not exist": ("**Save line**: save", "**Store line**: save", "NUMBERS"),
     "a button with another name": ("**Clone instrument**", "**Clone gravimeter**", "NAME"),
     "a menu that does not exist": ("**Tools > Open the folder", "**Help > Open the folder", "NAME"),
-    "a step that is missing": ("8. **New line**: empty the window before you load the next file.\n", "", "NUMBERS"),
+    "a step that is missing": ("8. **New line**: clear the window before you load the file of another gravity line.\n", "", "NUMBERS"),
     "two steps in another order": ("4. **Save value**", "4. **Save**", "NUMBERS"),
     "a message with another text": ('"The network has no redundancy"', '"The network is not redundant"', "MESSAGE"),
     # sentences that the user of the guide did not understand on 2026-12-28
@@ -45,8 +45,18 @@ BAD = {
     "an answer cut short": (
         ANSWER, '| "Work that was not saved" | Damaged files | Press **Recover**. |', "CLARITY: What happened of"
     ),
-    "a warning without its reason": ("Everything starts here.", "GRAVITAS writes them.", 'CLARITY: "GRAVITAS writes them"'),
-    "a warning about it": ("Everything starts here.", "It replaces all its stations.", 'CLARITY: "It replaces all"'),
+    # terms with two meanings, or informal, that the user marked on 2026-12-28
+    "a line of text or a gravity line": (
+        "Copy the command for your operating system,", "Copy the line of your system,", 'TERMS: "line" alone in section 1.'
+    ),
+    "lines that will not change": (
+        "the gravity lines will keep the previous calibration", "the lines will not change", 'TERMS: "line" alone in section 4.'
+    ),
+    "field files": ("the Excel or tablet files with the gravity readings (", "the field files (", 'TERMS: "field files"'),
+    "what you did": ("describe the problem, the steps", "write what you did, the steps", 'TERMS: "what you did"'),
+    "a new one": ("open a new window, and type", "open a new one, and type", 'TERMS: "new one"'),
+    "a warning without its reason": ("The main window opens the other windows of GRAVITAS.", "GRAVITAS writes them.", 'CLARITY: "GRAVITAS writes them"'),
+    "a warning about it": ("The main window opens the other windows of GRAVITAS.", "It replaces all its stations.", 'CLARITY: "It replaces all"'),
     "a link to nowhere": ("(#6-load-the-station-coordinates)", "(#6-load-the-coordinates)", "LINK"),
     "a link to another section": ("[Section 12](#12-benchmarks)", "[Section 12](#11-line-statistics)", "LINK"),
     "a section without a link": ("The same windows are in the menus.", "See Section 5.", "REFERENCE"),
@@ -56,9 +66,9 @@ BAD = {
     "a picture that does not exist": ("/02_project_window.png", "/02_project.png", "IMAGE"),
     "a file that is not in the example": ("gravitas_example/lines_excel", "gravitas_example/lines_xlsx", "FILE"),
     "a mark of pandoc": ("06_station_coordinates_window.png)", "06_station_coordinates_window.png){width=60%}", "FORM"),
-    "a long paragraph": ("Everything starts here.", "Everything starts here. " * 30, "LENGTH: paragraph"),
+    "a long paragraph": ("The main window opens the other windows of GRAVITAS.", "The main window opens the other windows of GRAVITAS. " * 30, "LENGTH: paragraph"),
     "a long guide": ("## References\n", "## References\n" + "word " * 2000, "LENGTH: "),
-    "a text newer than the PDF": ("Everything starts here.", "All starts here.", "PDF"),
+    "a text newer than the PDF": ("The main window opens the other windows of GRAVITAS.", "All starts here.", "PDF"),
 }
 
 
@@ -91,7 +101,7 @@ def test_the_numbers_are_the_ones_of_the_program(saved_example):
     red = [line.line_name for line in p.lines if StatisticsWindow.state(Fake, line) == "large"]
     assert len(red) == 2
     expected = [
-        f"It has {len(p.stations)} stations, {len(p.lines)} lines and {len(p.ag_stations)} AG stations",
+        f"{len(p.stations)} stations, {len(p.lines)} gravity lines, {len(p.ag_stations)} AG stations",
         f"variance of unit weight {a.sigma_0:.3f};",
         f"chi-square test: passed ({a.dof} degrees of freedom, {a.iterations} iteration);",
         ", ".join(f"{name} {a.apriori_sigmas[name]:.3f} mGal" for name in a.instruments),
@@ -152,7 +162,7 @@ def test_an_offset_is_corrected_only_in_the_open_line(saved_example):
     o = next(o for o in first.observations if o.station.name == "nd01")
     first.set_offset(o, o.station.offset + 1, project.instruments[o.instrument])
     assert [s.offset for s in other.stations] == before
-    assert "only the open line" in answer("Offsets in the file")
+    assert "only the open gravity line" in answer("Offsets in the file")
 
 
 def test_a_gravimeter_without_closure_is_not_used(saved_example):

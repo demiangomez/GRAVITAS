@@ -34,8 +34,9 @@ def layout_problems(pdf) -> list[str]:
         below = [w for b, w in body if b > height - BOTTOM + 2]
         if below:
             problems.append(f"page {number}: text over the bottom margin: {' '.join(below[:6])}")
-        if len(body) < 10:
-            problems.append(f"page {number}: almost empty: {' '.join(w for _, w in body)}")
+        last = number == words.count("<page ")
+        if len(body) < 10 or (not last and max(b for b, _ in body) < height / 5):
+            problems.append(f"page {number}: almost empty: {' '.join(w for _, w in body[:12])}")
     return problems
 
 
