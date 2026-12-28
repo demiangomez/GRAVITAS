@@ -8,10 +8,12 @@ commit="$(git rev-parse --verify "${1:-HEAD}^{commit}")"
 folder="$(mktemp -d "${TMPDIR:-/tmp}/gravitas_push.XXXXXX")"
 trap 'rm -rf "$folder"' EXIT
 stopped() { echo "PUSH CHECK FAIL $1 (commit ${commit:0:7}): nothing was pushed"; exit 1; }
-git archive "$commit" | tar -x -C "$folder"
+root="$(git rev-parse --show-toplevel)"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE PYTHONPATH
+git clone -q --no-checkout "$root" "$folder/copy"  # with its tags: they give the version
+git -C "$folder/copy" checkout -q "$commit"
 export QT_QPA_PLATFORM=offscreen
-cd "$folder"
+cd "$folder/copy"
 { uv build --wheel -q && uv venv -q --python "${2:-3.11}" clean \
     && uv pip install -q --python clean "$(ls dist/*.whl)[test]"; } || stopped "the package cannot be built or installed"
 tests=tools/test_installed_package.sh

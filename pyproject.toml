@@ -1,15 +1,23 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-vcs", "hatch-fancy-pypi-readme"]
 build-backend = "hatchling.build"
 
 [project]
 name = "gravitas-adjust"
-version = "2.0.0.dev1"
+dynamic = ["version", "readme"]
 description = "GRAVITAS: adjustment of relative gravity lines and absolute gravity stations into a gravity network"
-readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
+keywords = ["gravimetry", "gravity network", "least squares", "geodesy", "absolute gravity"]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering",
+]
 authors = [{ name = "Demián D. Gómez" }, { name = "Franco S. Sobrero" }, { name = "Kevin Ahlgren" }, { name = "Michael G. Bevis" }]
 dependencies = [
     "numpy>=1.26",
@@ -27,6 +35,29 @@ test = ["pytest>=9", "pytest-qt>=4.4", "mat-io>=1.0.2", "psutil>=6"]
 
 [project.scripts]
 gravitas = "gravitas_adjust.app:main"
+
+[project.urls]
+Homepage = "https://github.com/demiangomez/GRAVITAS"
+"User guide" = "https://github.com/demiangomez/GRAVITAS/blob/main/docs/USER_GUIDE.md"
+Issues = "https://github.com/demiangomez/GRAVITAS/issues"
+Changelog = "https://github.com/demiangomez/GRAVITAS/blob/main/CHANGELOG.md"
+
+# the version is the last tag that starts with a number (2.0.0); the tag matlab-1.1.0 is not a version of this package
+[tool.hatch.version]
+source = "vcs"
+raw-options = { local_scheme = "no-local-version", git_describe_command = ["git", "describe", "--dirty", "--tags", "--long", "--match", "[0-9]*"] }
+
+# PyPI does not have the files of the repository: the relative addresses of the README become complete
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+fragments = [{ path = "README.md" }]
+substitutions = [
+    { pattern = '<img src="(?!https?:)', replacement = '<img src="https://raw.githubusercontent.com/demiangomez/GRAVITAS/main/' },
+    { pattern = '\]\((?!https?:|#)', replacement = '](https://github.com/demiangomez/GRAVITAS/blob/main/' },
+]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "README.md", "CHANGELOG.md", "CITATION.cff", "LICENSE"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/gravitas_adjust"]

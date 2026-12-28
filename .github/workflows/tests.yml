@@ -1,6 +1,8 @@
 name: tests
 on:
   push:
+    branches: ["**"]
+  workflow_call:
   workflow_dispatch:
 jobs:
   test:
@@ -9,12 +11,16 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         python: ["3.11", "3.13"]
+        include:
+          - {os: macos-latest, python: "3.13"}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
       QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the version comes from the tags
       - uses: astral-sh/setup-uv@v6
       - name: Libraries of Qt
         if: runner.os == 'Linux'

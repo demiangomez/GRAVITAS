@@ -1,0 +1,77 @@
+name: publish
+# A tag N.N.N publishes a version in PyPI; a tag N.N.NrcN is a rehearsal and goes only to TestPyPI.
+# Before: the tag is checked, all the tests pass, and a person approves the last step (environments pypi and testpypi).
+on:
+  push:
+    tags: ["[0-9]+.[0-9]+.[0-9]+", "[0-9]+.[0-9]+.[0-9]+rc[0-9]+"]
+permissions:
+  contents: read
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 tools/check_release.py "$GITHUB_REF_NAME"
+
+  tests:
+    needs: tag
+    uses: ./.github/workflows/tests.yml
+
+  build:
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: uv build
+      - name: The package has the version of the tag
+        run: |
+          test -f "dist/gravitas_adjust-$GITHUB_REF_NAME-py3-none-any.whl"
+          test -f "dist/gravitas_adjust-$GITHUB_REF_NAME.tar.gz"
+          uvx twine check --strict dist/*
+      - uses: actions/upload-artifact@v4
+        with: {name: dist, path: dist/}
+
+  testpypi:
+    needs: build
+    if: github.repository == 'demiangomez/GRAVITAS' && contains(github.ref_name, 'rc')
+    runs-on: ubuntu-latest
+    environment: {name: testpypi, url: "https://test.pypi.org/p/gravitas-adjust"}
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: dist, path: dist/}
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with: {repository-url: "https://test.pypi.org/legacy/"}
+
+  pypi:
+    needs: build
+    if: github.repository == 'demiangomez/GRAVITAS' && !contains(github.ref_name, 'rc')
+    runs-on: ubuntu-latest
+    environment: {name: pypi, url: "https://pypi.org/p/gravitas-adjust"}
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: dist, path: dist/}
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  release:
+    needs: pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: dist, path: dist/}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v v="## $GITHUB_REF_NAME " 'index($0, v) == 1 {on = 1; next} /^## / {on = 0} on' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* --title "GRAVITAS $GITHUB_REF_NAME" --notes-file notes.md

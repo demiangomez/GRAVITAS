@@ -1,3 +1,8 @@
 """GRAVITAS: adjustment of relative gravity lines into a gravity network."""
 
-__version__ = "2.0.0.dev1"
+from importlib.metadata import PackageNotFoundError, version
+
+try:
+    __version__ = version("gravitas-adjust")  # from the tag of the repository, when the package is built
+except PackageNotFoundError:
+    __version__ = "source code"  # used from the folder, not installed
