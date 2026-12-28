@@ -17,7 +17,7 @@ GRAVITAS adjusts relative gravity lines and absolute gravity (AG) stations into 
 - [6. Load the station coordinates](#6-load-the-station-coordinates)
 - [7. Enter the absolute gravity stations](#7-enter-the-absolute-gravity-stations)
 - [8. Adjust the network](#8-adjust-the-network)
-- [9. Validate the AG stations (LOOCV)](#9-validate-the-ag-stations-loocv)
+- [9. Validate the network adjustment (LOOCV)](#9-validate-the-network-adjustment-loocv)
 - [10. Save the solution](#10-save-the-solution)
 
 **Check and correct**: tools for a project that already has gravity lines
@@ -90,7 +90,7 @@ The main window opens the other windows of GRAVITAS. The numbers show the order 
 3. **Gravity lines**: import the Excel or tablet files with the gravity readings ([Section 5](#5-import-the-gravity-lines)).
 4. **Station coordinates**: load the ellipsoidal heights from a GNSS file ([Section 6](#6-load-the-station-coordinates)).
 5. **Absolute gravity**: enter the values of the AG stations ([Section 7](#7-enter-the-absolute-gravity-stations)).
-6. **Network adjustment**: adjust, validate and save the solution ([Sections 8](#8-adjust-the-network), [9](#9-validate-the-ag-stations-loocv) and [10](#10-save-the-solution)).
+6. **Network adjustment**: adjust, validate and save the solution ([Sections 8](#8-adjust-the-network), [9](#9-validate-the-network-adjustment-loocv) and [10](#10-save-the-solution)).
 
 The other three buttons are for checks and corrections ([Sections 11](#11-line-statistics), [12](#12-benchmarks) and [13](#13-compare-two-solutions)). The same windows are in the menus.
 
@@ -260,7 +260,7 @@ Press **Network adjustment** in the main window.
 2. **Results**: check that the chi-square test passed. If it did not, follow the steps of [Appendix B](#b-messages-and-what-to-do).
 3. **Map**: AG stations are triangles. Outliers are red or blue.
 4. **Outlier information**: observations that the adjustment left out, with their residuals in mGal.
-5. **Leave-one-out validation (LOOCV)...**: validate the AG stations ([Section 9](#9-validate-the-ag-stations-loocv)).
+5. **Leave-one-out validation (LOOCV)...**: validate the network adjustment ([Section 9](#9-validate-the-network-adjustment-loocv)).
 6. **Output Result**: save the solution ([Section 10](#10-save-the-solution)).
 
 A second window shows the histograms of the residuals. **View Solution** shows the adjusted gravity in a table.
@@ -274,22 +274,22 @@ A second window shows the histograms of the residuals. **View Solution** shows t
 > - chi-square test: passed (134 degrees of freedom, 1 iteration);
 > - a priori uncertainty of the gravimeters (A): g101 0.015 mGal, g102 0.025 mGal, g103 0.032 mGal.
 
-## 9. Validate the AG stations (LOOCV)
+## 9. Validate the network adjustment (LOOCV)
 
-The leave-one-out cross-validation (LOOCV) checks each AG station against the rest of the network (Sobrero et al. 2024, 2025). GRAVITAS leaves one AG station out, adjusts the network again, and compares the adjusted gravity at that station with its AG value. It repeats this for each active AG station.
+The leave-one-out cross-validation (LOOCV) evaluates the network adjustment by comparison with the AG values (Sobrero et al. 2024, 2025). GRAVITAS removes the AG value of one station, adjusts the network again with the other AG values, and compares the adjusted gravity at that station with its AG value. GRAVITAS repeats this test for each active AG station.
 
 1. Press **Leave-one-out validation (LOOCV)...** in the adjustment window.
 2. Choose where to save the table. The figure is saved next to it, with the same name.
 
 ![LOOCV of the example: residual of each AG station and its 95 % interval.](user_guide_images/09_loocv_figure.png)
 
-**How to read it.** A station passes when its interval includes zero: the residual (AG value minus adjusted gravity) is not larger than 2σ. If a station does not pass, check its AG value and the gravity lines that connect the station with the network.
+**How to read it.** The adjustment passes the test at a station when the interval includes zero: the residual (AG value minus adjusted gravity) is not larger than 2σ. If the adjustment does not pass at a station, check the AG value of the station and the gravity lines that connect the station with the network.
 
 > [!NOTE]
 > A station marked *n/e* (not estimable) has no other active AG station in its part of the network. It is not a failure. With only two AG stations, the LOOCV is a single independent check.
 
 > [!TIP]
-> **Example.** The five stations pass:
+> **Example.** The adjustment passes the test at the five stations:
 >
 > | AG station | Residual (mGal) | 2σ (mGal) |
 > |---|---|---|

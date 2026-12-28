@@ -55,6 +55,12 @@ BAD = {
     "field files": ("the Excel or tablet files with the gravity readings (", "the field files (", 'TERMS: "field files"'),
     "what you did": ("describe the problem, the steps", "write what you did, the steps", 'TERMS: "what you did"'),
     "a new one": ("open a new window, and type", "open a new one, and type", 'TERMS: "new one"'),
+    "the LOOCV does not validate the stations": (
+        "**: validate the network adjustment (", "**: validate the AG stations (", "TERMS: "
+    ),
+    "a station does not pass the LOOCV": (
+        "The adjustment passes the test at the five stations:", "The five stations pass:", "TERMS: "
+    ),
     "a warning without its reason": ("The main window opens the other windows of GRAVITAS.", "GRAVITAS writes them.", 'CLARITY: "GRAVITAS writes them"'),
     "a warning about it": ("The main window opens the other windows of GRAVITAS.", "It replaces all its stations.", 'CLARITY: "It replaces all"'),
     "a link to nowhere": ("(#6-load-the-station-coordinates)", "(#6-load-the-coordinates)", "LINK"),
@@ -118,7 +124,7 @@ def test_the_numbers_are_the_ones_of_the_program(saved_example):
         f"{red[0]} and {red[1]} are in red: they have residuals larger than the limit, {limit:.3f} mGal.",
     ]
     results = loocv(p.lines, p.stations, p.ag_stations)
-    assert all(r.within_95 for r in results)  # "The five stations pass"
+    assert all(r.within_95 for r in results)  # "The adjustment passes the test at the five stations"
     for r in results:
         expected.append(f"| {r.station} | {r.residual:+.3f} | {2 * r.uncertainty:.3f} |".replace("-", "\u2212"))
     with open(EXAMPLE / "absolute_gravity_stations.csv", newline="") as stream:

@@ -1,7 +1,7 @@
-"""Leave-one-out cross-validation (LOOCV) of the absolute gravity (AG) stations (MATLAB gravitas_loocv).
+"""Leave-one-out cross-validation (LOOCV) of the network adjustment (MATLAB gravitas_loocv).
 
-For each AG station the network is adjusted without it. The adjusted gravity there is compared with the measured one:
-residual = measured - estimated, uncertainty = sqrt(sigma_AG^2 + sigma_estimated^2), both in mGal.
+For each absolute gravity (AG) station the network is adjusted without it. The adjusted gravity there is compared with
+the measured one: residual = measured - estimated, uncertainty = sqrt(sigma_AG^2 + sigma_estimated^2), both in mGal.
 """
 
 from __future__ import annotations

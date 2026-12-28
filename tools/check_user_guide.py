@@ -78,6 +78,8 @@ AMBIGUOUS = {  # what the user of the guide marked, and what to write instead
     r"(?:a|the|another|other|new|old|expected|selected|stored|last|next) ones?(?=[.,;:)]| and\b| in\b| at\b| with\b)": "name the thing",
     r"(?:one|it) of its\b": "name the thing",
     r"the work\b": "say which work",
+    r"validat\w+ (?:of )?(?:the|each|all the) AG stations?|AG stations? pass|stations? passe?s?\b":
+        "the LOOCV validates the network adjustment; the AG stations are the reference",
     r"look around|tells? you|Everything starts": "informal",
 }
 

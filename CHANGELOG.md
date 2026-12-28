@@ -11,7 +11,7 @@ First version in Python. It replaces the MATLAB version (1.1.0), which is no lon
 - The network adjustment gives the same gravity values as the MATLAB program from which it was translated: the largest
   difference in three networks is less than 1e-6 mGal.
 - Projects of the MATLAB version are imported into a new folder. The original project does not change.
-- Leave-one-out cross-validation (LOOCV) of the absolute gravity stations.
+- Leave-one-out cross-validation (LOOCV) of the network adjustment, with the absolute gravity stations.
 - A new calibration of a gravimeter can update the gravity lines of the project that were measured with it.
 - GRAVITAS keeps the previous version of each file of a project, and a copy of the changes that were not saved.
 - New user guide, with an example network to learn the program.
