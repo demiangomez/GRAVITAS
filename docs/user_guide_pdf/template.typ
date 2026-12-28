@@ -16,7 +16,7 @@
     #set text(9pt, fill: grey)
     GRAVITAS user guide #h(1fr) Version 2.0
     #v(-6pt) #line(length: 100%, stroke: .5pt + light)],
-  footer: context align(center, text(9pt, fill: grey, counter(page).display())))
+  footer: context if counter(page).get().first() > 1 { align(center, text(9pt, fill: grey, counter(page).display())) })
 #set text(font: "Times New Roman", size: 11pt, lang: "en", fill: rgb("#212325"))
 #set par(leading: .62em, spacing: .95em)
 #show heading.where(level: 1): it => {
@@ -58,10 +58,23 @@
 #let box-warning(b) = note("Warning", rgb("#C2410C"), b)
 #let box-caution = box-warning
 
-#block(fill: scarlet, width: 100%, inset: 22pt, radius: 5pt)[#grid(columns: (auto, 1fr), gutter: 18pt, align: horizon,
-  image("/user_guide_pdf/logo.svg", height: 58pt),
-  text(white)[#text(26pt, weight: "bold")[GRAVITAS] \ #text(14pt)[User guide · Version 2.0]])]
-#v(4pt)
+// cover: a thin line, the kind of document, the name of the program and the version
+#[
+  #set par(leading: .5em)
+  #set text(font: "Arial", fill: rgb("#3C4043"))
+  #v(2.2cm)
+  #line(length: 100%, stroke: .8pt + black)
+  #pad(left: .9cm, top: 1.5cm)[
+    #text(26pt)[User guide]
+    #v(2.6cm)
+    #text(40pt, weight: "bold")[GRAVITAS]
+    #v(.35cm)
+    #text(17pt)[Adjustment of relative and absolute \ gravity networks]]
+  #place(bottom + left, dx: .9cm, dy: -1.2cm, text(12pt, fill: grey)[Version 2.0])
+]
+#pagebreak()
+#block(below: 14pt, width: 100%, stroke: (bottom: 1.2pt + scarlet), inset: (bottom: 6pt),
+  text(20pt, fill: scarlet, weight: "bold")[Contents])
 #intro
 #for (name, description, items) in parts {
   block(above: 15pt, breakable: false)[

@@ -35,7 +35,10 @@ def layout_problems(pdf) -> list[str]:
         if below:
             problems.append(f"page {number}: text over the bottom margin: {' '.join(below[:6])}")
         last = number == words.count("<page ")
-        if len(body) < 10 or (not last and max(b for b, _ in body) < height / 5):
+        if number == 1:  # the cover
+            if [w for _, w in body][:3] != ["User", "guide", "GRAVITAS"]:
+                problems.append("page 1: it is not the cover")
+        elif len(body) < 10 or (not last and max(b for b, _ in body) < height / 5):
             problems.append(f"page {number}: almost empty: {' '.join(w for _, w in body[:12])}")
     return problems
 
