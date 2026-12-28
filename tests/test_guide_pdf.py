@@ -1,11 +1,14 @@
 """The PDF of the user guide has each link, picture and text in its place (tools/check_guide_pdf.py)."""
 
+import re
 import shutil
 import sys
 from pathlib import Path
 
 import pymupdf
 import pytest
+
+from gravitas_adjust.io import matlab_project
 
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -93,6 +96,18 @@ def test_each_error_of_the_pdf_is_found(name, tmp_path):
         pdf.save(tmp_path / "bad.pdf")
     problems = check_guide_pdf.check_pdf(GUIDE, tmp_path / "bad.pdf")
     assert any(problem.startswith(expected) for problem in problems), problems
+
+
+def install_commands(text):
+    return set(re.findall(r'(?:pip|uv tool|conda) (?:install|create|activate|upgrade)[^`\n\')]*', text))
+
+
+def test_the_commands_to_install_are_the_same_in_every_text():
+    guide = install_commands(GUIDE.read_text(encoding="utf-8"))
+    assert {"pip install gravitas-adjust", 'pip install "gravitas-adjust[matlab]"'} <= guide
+    assert install_commands((ROOT / "README.md").read_text(encoding="utf-8")) <= guide
+    message = Path(matlab_project.__file__).read_text(encoding="utf-8")
+    assert install_commands(message) and install_commands(message) <= guide
 
 
 @pytest.mark.parametrize("name, old, new", [

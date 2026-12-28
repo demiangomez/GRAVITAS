@@ -25,7 +25,7 @@ def quoted(text) -> str:
 
 
 def layout_problems(pdf) -> list[str]:
-    """Text over the bottom margin (a table that does not fit in its page) and pages with only a heading."""
+    """Text over the bottom margin (a table that does not fit in its page) pages with only a heading, and "Windows:" without its command."""
     words = subprocess.run(["pdftotext", "-bbox", str(pdf), "-"], capture_output=True, text=True, check=True).stdout
     problems = []
     for number, page in enumerate(words.split("<page ")[1:], start=1):
@@ -35,6 +35,8 @@ def layout_problems(pdf) -> list[str]:
         below = [w for b, w in body if b > height - BOTTOM + 2]
         if below:
             problems.append(f"page {number}: text over the bottom margin: {' '.join(below[:6])}")
+        if body and max(body)[1].endswith(":"):
+            problems.append(f"page {number}: ends with a sentence that announces what is in the next page: {max(body)[1]}")
         last = number == words.count("<page ")
         if number == 1:  # the cover
             if [w for _, w in body][:2] != ["User", "guide"]:

@@ -19,9 +19,9 @@ def _load(path: Path) -> dict:
     except ImportError as problem:
         raise GravitasError(
             "matio",
-            "The package mat-io is needed to open projects of the MATLAB version. Close GRAVITAS and type in the Terminal "
-            '(macOS, Linux) or PowerShell (Windows): uv tool install --python 3.13 "gravitas-adjust[matlab]"'
-            "\n\nIf you installed GRAVITAS with pip, type: pip install mat-io",
+            "The package mat-io is needed to open projects of the MATLAB version. Close GRAVITAS and type "
+            'in the window where you type gravitas: pip install "gravitas-adjust[matlab]"'
+            '\n\nIf you installed GRAVITAS with uv, type: uv tool install --python 3.13 "gravitas-adjust[matlab]"',
         ) from problem
     try:
         return load_from_mat(str(path))

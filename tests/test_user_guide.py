@@ -47,14 +47,14 @@ BAD = {
     ),
     # terms with two meanings, or informal, that the user marked on 2026-12-28
     "a line of text or a gravity line": (
-        "Copy the command for your operating system,", "Copy the line of your system,", 'TERMS: "line" alone in section 1.'
+        "Close the window, open a new window,", "Copy the line, open a new window,", 'TERMS: "line" alone in section 1.'
     ),
     "lines that will not change": (
         "the gravity lines will keep the previous calibration", "the lines will not change", 'TERMS: "line" alone in section 4.'
     ),
     "field files": ("the Excel or tablet files with the gravity readings (", "the field files (", 'TERMS: "field files"'),
     "what you did": ("describe the problem, the steps", "write what you did, the steps", 'TERMS: "what you did"'),
-    "a new one": ("open a new window, and type", "open a new one, and type", 'TERMS: "new one"'),
+    "a new one": ("open a new window, and install", "open a new one, and install", 'TERMS: "new one"'),
     "the LOOCV does not validate the stations": (
         "**: validate the network adjustment (", "**: validate the AG stations (", "TERMS: "
     ),

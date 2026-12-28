@@ -60,6 +60,22 @@ jobs:
           gravitas --version
           gravitas --example gravitas_example
           "$(ls -d "$(uv tool dir)"/gravitas-adjust/bin/python "$(uv tool dir)"/gravitas-adjust/Scripts/python.exe 2>/dev/null | head -1)" -c "import matio"
+      - name: Commands of the guide with pip, in an environment of Python and in one of Anaconda
+        if: matrix.python == '3.13'
+        shell: bash
+        run: |
+          wheel="$(pwd)/$(ls dist/*.whl)"
+          address="gravitas-adjust[matlab] @ file://$(cygpath -m "$wheel" 2>/dev/null | sed 's|^|/|' || echo "$wheel")"
+          try() {  # the Python of an environment: install with pip, open GRAVITAS and the package that reads MATLAB files
+            "$1" -m pip install -q --only-binary :all: "$address"
+            "$1" -c "import matio, sys; from gravitas_adjust.app import main; sys.argv = ['gravitas', '--version']; main()"
+          }
+          uv run --no-project --python 3.13 python -m venv with_pip
+          try "$(ls with_pip/bin/python with_pip/Scripts/python.exe 2>/dev/null | head -1)"
+          if [ -n "${CONDA:-}" ]; then
+            "$(ls "$CONDA"/bin/conda "$CONDA"/Scripts/conda.exe 2>/dev/null | head -1)" create -y -q -p ./with_conda python=3.13
+            try "$(ls with_conda/bin/python with_conda/python.exe 2>/dev/null | head -1)"
+          fi
       - name: Tests on the installed package
         shell: bash
         run: bash tools/test_installed_package.sh clean  # the same file as the control before a push

@@ -37,10 +37,47 @@ GRAVITAS adjusts relative gravity lines and absolute gravity (AG) stations into 
 
 ## 1. Install GRAVITAS
 
-GRAVITAS runs on macOS, Windows and Linux. You do not need Python or MATLAB.
+GRAVITAS runs on macOS, Windows and Linux. It needs Python 3.11, 3.12 or 3.13. You do not need MATLAB.
 
-1. Open the Terminal (macOS, Linux) or PowerShell (Windows).
-2. Install `uv`, the program that installs GRAVITAS. Copy the command for your operating system, paste it in the window of Terminal or PowerShell, and press Enter.
+1. If you do not have Python, install [Anaconda](https://www.anaconda.com/download) or [Python 3.13](https://www.python.org/downloads/).
+2. Open Anaconda Prompt (Windows with Anaconda), PowerShell (Windows without Anaconda) or the Terminal (macOS, Linux).
+3. Only if you use Anaconda, create an environment for GRAVITAS and activate it:
+
+   ```text
+   conda create -n gravitas python=3.13
+   conda activate gravitas
+   ```
+
+4. Install GRAVITAS:
+
+   ```text
+   pip install gravitas-adjust
+   ```
+
+5. Open GRAVITAS:
+
+   ```text
+   gravitas
+   ```
+
+> [!NOTE]
+> If the command `pip` is not found, type `python -m pip` (Windows) or `python3 -m pip` (macOS, Linux) instead of `pip`. If you use Anaconda, type `conda activate gravitas` in each new window before you type `gravitas`. To update GRAVITAS later, type `pip install --upgrade gravitas-adjust`.
+
+> [!TIP]
+> **Get the example network.** Close GRAVITAS, go to the folder where you want the example, and type:
+>
+> ```text
+> gravitas --example gravitas_example
+> gravitas
+> ```
+>
+> The folder `gravitas_example` has the files of a small network: calibration tables, gravity readings, station coordinates and AG values. The network has 60 stations, 16 gravity lines, 5 AG stations and three gravimeters. The gravity values are not real.
+
+### Install GRAVITAS with uv
+
+If `pip` shows an error, or if you do not want to install Python, use `uv`. It is a free program that also downloads the Python that GRAVITAS needs.
+
+1. Open the Terminal (macOS, Linux) or PowerShell (Windows) and install `uv`.
 
    macOS and Linux:
 
@@ -54,30 +91,15 @@ GRAVITAS runs on macOS, Windows and Linux. You do not need Python or MATLAB.
    powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
    ```
 
-3. Close the window of Terminal or PowerShell, open a new window, and type the command that installs GRAVITAS:
+2. Close the window, open a new window, and install GRAVITAS:
 
    ```text
    uv tool install --python 3.13 gravitas-adjust
    ```
 
-4. Type the command that opens GRAVITAS:
+3. Type `gravitas` to open GRAVITAS. If the command is not found, type `uv tool update-shell`, open a new window and try again.
 
-   ```text
-   gravitas
-   ```
-
-> [!NOTE]
-> If the command `gravitas` is not found, type `uv tool update-shell`, open a new window of Terminal or PowerShell and try again. To update GRAVITAS later, type `uv tool upgrade gravitas-adjust`.
-
-> [!TIP]
-> **Get the example network.** Close GRAVITAS, go to the folder where you want the example, and type:
->
-> ```text
-> gravitas --example gravitas_example
-> gravitas
-> ```
->
-> The folder `gravitas_example` has the files of a small network: calibration tables, gravity readings, station coordinates and AG values. The network has 60 stations, 16 gravity lines, 5 AG stations and three gravimeters. The gravity values are not real.
+To update GRAVITAS later, type `uv tool upgrade gravitas-adjust`.
 
 ## 2. The main window
 
@@ -536,6 +558,12 @@ GRAVITAS imports a project of the MATLAB version into a new folder and does not 
 1. Close GRAVITAS and add the package that reads MATLAB files:
 
    ```text
+   pip install "gravitas-adjust[matlab]"
+   ```
+
+   If you installed GRAVITAS with `uv`:
+
+   ```text
    uv tool install --python 3.13 "gravitas-adjust[matlab]"
    ```
 
@@ -570,7 +598,7 @@ nd05,nd04-nd05-2026-03-05,g102,sy11
 nd05,nd04-nd05-2026-03-05,*,sy12
 ```
 
-The first row switches off a whole gravity line when nd03 is left out. The second switches off one station of one gravimeter when nd05 is left out, and the third the same for all the gravimeters. Then open Python with `uv run --with gravitas-adjust python` and type:
+The first row switches off a whole gravity line when nd03 is left out. The second switches off one station of one gravimeter when nd05 is left out, and the third the same for all the gravimeters. Then open Python with `python` (or with `uv run --with gravitas-adjust python`, if you use `uv`) and type:
 
 ```python
 from gravitas_adjust.core.loocv import loocv, read_fold_changes

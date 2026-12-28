@@ -22,13 +22,13 @@ function Table(t)
           pandoc.RawBlock("typst", "]")}
 end
 
--- A title in bold, or a sentence that ends in a colon, stays in the page of the table that follows
+-- A title in bold, or a sentence that ends in a colon, stays in the page of the table or command that follows
 function Blocks(blocks)
   local out = pandoc.Blocks({})
   for k, block in ipairs(blocks) do
     local title = block.t == "Para" and (#block.content == 1 and block.content[1].t == "Strong"
                                          or pandoc.utils.stringify(block):sub(-1) == ":")
-    if title and blocks[k + 1] and blocks[k + 1].t == "Table" then
+    if title and blocks[k + 1] and (blocks[k + 1].t == "Table" or blocks[k + 1].t == "CodeBlock") then
       out:insert(pandoc.RawBlock("typst", "#block(sticky: true)["))
       out:insert(block)
       out:insert(pandoc.RawBlock("typst", "]"))
