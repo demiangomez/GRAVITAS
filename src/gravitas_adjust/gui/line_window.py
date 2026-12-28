@@ -253,6 +253,13 @@ class LineWindow(QWidget):
             fill_list(self.instrument_list, names, current=names.index(name) if name in names else None)
             self.refresh(self.table.currentRow() if name in names else -1)
 
+    def lines_updated(self):
+        """The saved lines were converted with another calibration: show the new values (nothing here is unsaved)."""
+        if self.from_project and not self.changed:
+            saved = next((line for line in self.project.lines if line.file_name == self.line.file_name), None)
+            if saved is not None and saved.version != self.line.version:
+                self.set_line(saved.deep_copy(), True)
+
     def lines_open(self) -> list[GravityLine]:
         return [self.line, *self.in_memory.values()]
 

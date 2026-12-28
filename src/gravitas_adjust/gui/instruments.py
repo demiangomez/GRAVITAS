@@ -9,12 +9,20 @@ import numpy as np
 from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QPlainTextEdit, QVBoxLayout, QWidget
 
 from ..core.errors import GravitasError
+from . import background
 from .common import button, dialogs, number, save_first
 
 SCINTREX = (
     "For a Scintrex CG-5 or CG-6, paste the values of the file example/scintrex_unit_calibration.txt (0, 100, 200, "
     "..., 7000)."
 )
+
+
+MOST = 12  # names of lines in a message
+
+
+def count_lines(lines) -> str:
+    return f"{len(lines)} saved line" + ("s" if len(lines) != 1 else "")
 
 
 class InstrumentsWindow(QWidget):
@@ -90,6 +98,7 @@ class InstrumentsWindow(QWidget):
         self.shown_name = self.drop.currentText()
         empty = table is None or (len(table) == 1 and table[0] == 0)
         self.table.setPlainText("" if empty else "\n".join(f"{v:.3f}" for v in table))
+        self.shown_text = self.table.toPlainText()
 
     def store(self):
         tokens = self.table.toPlainText().replace(",", " ").replace("...", "").split()
@@ -116,16 +125,69 @@ class InstrumentsWindow(QWidget):
             dialogs.error(self, "Calibration not saved", f"{detail}\n\n{SCINTREX}")
             return
         name = self.drop.currentText()
-        previous = self.project.instruments[name]
-        self.project.instruments[name] = values
+        if self.table.toPlainText() == self.shown_text:
+            values = self.project.instruments[name]  # the box shows three decimals: the table is not rounded by Save
         try:
-            self.project.save_instrument(name)
+            lines = background.run(
+                self, "Calibration", f"Checking the lines of gravimeter {name}...",
+                lambda progress: self.project.lines_to_recalibrate(name, values),
+            )
+            if lines and not self.may_update(name, lines):
+                return
+            background.run(
+                self, "Calibration", f"Saving the calibration of gravimeter {name}...",
+                lambda progress: self.project.save_calibration(name, values, lines),
+            )
         except GravitasError as problem:
-            self.project.instruments[name] = previous
             dialogs.error(self, "Calibration not saved", problem.message)
             return
+        self.shown_text = self.table.toPlainText()
         self.table.document().setModified(False)
         self.window().statusBar().showMessage(f"Calibration of {name} saved ({len(values)} values).", 8000)
+        if lines:
+            for window in self.main.windows:
+                if hasattr(window.content, "lines_updated"):
+                    window.content.lines_updated()
+            dialogs.tell(
+                self, "Lines updated",
+                f"The calibration of gravimeter {name} and {count_lines(lines)} were saved. Repeat the network "
+                "adjustment to use them.",
+            )
+
+    def may_update(self, name, lines) -> bool:
+        """Two confirmations before the saved lines are converted with the new calibration."""
+        opened = sorted({
+            line.line_name or "new line" for w in self.main.windows if hasattr(w.content, "unsaved_lines")
+            for line in w.content.unsaved_lines().values() if name in line.instruments
+        })
+        if opened:
+            dialogs.error(
+                self, "Calibration not saved",
+                f"These lines measured with gravimeter {name} are open with changes that were not saved: "
+                f"{', '.join(opened)}.\n\nSave them, or close their window without saving, and then save the "
+                "calibration.",
+            )
+            return False
+        names = [line.file_name for line in lines]
+        listed = "\n".join(names[:MOST] + ([f"... and {len(names) - MOST} more"] if len(names) > MOST else []))
+        update = "Update the lines"
+        answer = dialogs.question(
+            self, "Update the saved lines?",
+            f"The new calibration of gravimeter {name} changes {count_lines(lines)} of this project:\n{listed}\n\n"
+            "Do you want to save the calibration and update these lines?\n\nCancel: nothing is saved.",
+            [update, "Cancel"], "Cancel",
+        )
+        if answer != update:
+            return False
+        sure = "Yes, update"
+        answer = dialogs.question(
+            self, "Are you sure?",
+            f"The readings of gravimeter {name} in {count_lines(lines)} will be converted again with the new "
+            "calibration, and the gravity differences and drifts of these lines will change.\n\nThis action cannot be "
+            "undone.",
+            [sure, "Cancel"], "Cancel",
+        )
+        return answer == sure
 
     def create(self):
         name = dialogs.text(

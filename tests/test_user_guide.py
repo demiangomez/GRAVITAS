@@ -20,6 +20,7 @@ TEXT = GUIDE.read_text(encoding="utf-8")
 def test_the_guide_passes():
     assert check() == []
 
+ANSWER = re.search(r'(?m)^\| "Work that was not saved" .*$', TEXT)[0]
 
 BAD = {
     "a button that does not exist": ("**Save line**: write", "**Store line**: write", "NUMBERS"),
@@ -28,6 +29,24 @@ BAD = {
     "a step that is missing": ("8. **New line**: empty the window before you load the next file.\n", "", "NUMBERS"),
     "two steps in another order": ("4. **Save value**", "4. **Save**", "NUMBERS"),
     "a message with another text": ('"The network has no redundancy"', '"The network is not redundant"', "MESSAGE"),
+    # sentences that the user of the guide did not understand on 2026-12-28
+    "an answer without its reason": (
+        ANSWER, '| "Work that was not saved" | Press **Recover** and check the changes. |', "CLARITY: a row needs"
+    ),
+    "an answer that says one": (
+        ANSWER, '| "Work that was not saved" | A file is damaged. | Press **Save** to use the new one. |', 'CLARITY: "one"'
+    ),
+    "an answer that says them": (
+        ANSWER, '| "Work that was not saved" | A file is damaged. | Press **Save** to keep them. |', 'CLARITY: "them"'
+    ),
+    "an answer that says nothing to press": (
+        ANSWER, '| "Work that was not saved" | A file is damaged. | Accept the previous version. |', "CLARITY: What to do of"
+    ),
+    "an answer cut short": (
+        ANSWER, '| "Work that was not saved" | Damaged files | Press **Recover**. |', "CLARITY: What happened of"
+    ),
+    "a warning without its reason": ("Everything starts here.", "GRAVITAS writes them.", 'CLARITY: "GRAVITAS writes them"'),
+    "a warning about it": ("Everything starts here.", "It replaces all its stations.", 'CLARITY: "It replaces all"'),
     "a link to nowhere": ("(#6-load-the-station-coordinates)", "(#6-load-the-coordinates)", "LINK"),
     "a link to another section": ("[Section 12](#12-benchmarks)", "[Section 12](#11-line-statistics)", "LINK"),
     "a section without a link": ("The same windows are in the menus.", "See Section 5.", "REFERENCE"),
@@ -102,3 +121,55 @@ def test_the_project_folder_is_as_the_guide_says(saved_example):
     named = re.findall(r"(?m)^\| `([^`]+)`", table)
     assert "project.json" in named
     assert [name for name in named if name != "backup" and not (saved_example / name).exists()] == []
+
+
+# ------------------------------------- what Appendix B says that GRAVITAS does
+def test_a_file_of_another_date_is_added_to_the_line_of_the_window(saved_example):
+    """That is why the guide says not to save: on 2026-12-28 it said to press Save line, and the mixed line was saved."""
+    from conftest import LINES
+    from gravitas_adjust.core.import_line import import_sheets
+    from gravitas_adjust.core.line import GravityLine
+    from gravitas_adjust.io.line_file import read_line_file
+    from gravitas_adjust.io.project import Project
+
+    project, line, texts, counts = Project.open(saved_example), GravityLine(), [], []
+    project.save_database = lambda: None
+    for name in LINES[:2]:
+        texts.append(import_sheets(line, project, *read_line_file(EXAMPLE / f"{name}.xlsx", "excel"), name))
+        counts.append(len(line.observations))
+    assert "measured on a different date" in texts[1] and "were not added" in texts[1]
+    assert counts[1] > counts[0]
+    for message in ("measured on a different date", "of the file you are loading were not added"):
+        assert "press **Don't save**" in answer(message)
+
+
+def test_an_offset_is_corrected_only_in_the_open_line(saved_example):
+    from gravitas_adjust.io.project import Project
+
+    project = Project.open(saved_example)
+    first, other = [v for v in project.lines if any(s.name == "nd01" for s in v.stations)][:2]
+    before = [s.offset for s in other.stations]
+    o = next(o for o in first.observations if o.station.name == "nd01")
+    first.set_offset(o, o.station.offset + 1, project.instruments[o.instrument])
+    assert [s.offset for s in other.stations] == before
+    assert "only the open line" in answer("Offsets in the file")
+
+
+def test_a_gravimeter_without_closure_is_not_used(saved_example):
+    from gravitas_adjust.core.adjustment import Adjustment
+    from gravitas_adjust.core.observation import Direction
+    from gravitas_adjust.io.project import Project
+
+    project = Project.open(saved_example)
+    line = project.lines[0]
+    name = line.instruments[0]
+    n = sum(d.instrument == name for d in Adjustment([line], project.stations).differences)
+    line.delete_observations([o for o in line.observations if o.instrument == name and o.direction == Direction.REVERSE])
+    assert n and not [d for d in Adjustment([line], project.stations).differences if d.instrument == name]
+    assert "does not use the readings" in answer("Instrument without closure!")
+
+
+def answer(message) -> str:
+    rows = [row for row in TEXT.splitlines() if row.startswith('| "') and message in row]
+    assert len(rows) == 1
+    return rows[0]

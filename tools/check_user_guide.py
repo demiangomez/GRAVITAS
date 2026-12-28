@@ -7,6 +7,9 @@ What it checks:
               and the step names the button that has the number
   names       every text in bold is a text of the program (a button, a menu, a list ...), or a heading that ends in a point
   messages    every message of Appendix B is written in the program
+  clarity     every message of Appendix B says what happened and what to do; what to do names a button, a window, a section or
+              a file; no "it", "them", "one" or "ones", because the reader has to guess what they are; nowhere a sentence
+              such as "GRAVITAS writes them" or "It replaces all"
   references  a link says the section where it goes; the files of the example exist
   length      not more than WORDS words, and no paragraph of more than LONGEST words
   PDF         made from this text and these images
@@ -24,10 +27,46 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE = ROOT / "docs" / "USER_GUIDE_v2.md"
 PDF = ROOT / "docs" / "GRAVITAS_user_guide_v2.pdf"
-WORDS, LONGEST = 5000, 75
+WORDS, LONGEST = 6300, 75
 WINDOWS = range(2, 14)  # sections that explain a window
 EMPHASIS = {"UTC", "mGal", "ellipsoidal heights (WGS84)"}  # bold for its importance, not a name of the program
 NO_NAME = {"Table of readings", "Graph", "Results", "Map", "Summary"}  # parts of a window that have no title in it
+
+
+HEADER = ["Message", "What happened", "What to do"]
+GUESS = re.compile(r"\b(it|them|one|ones)\b(?! (?:AG station|file|person|day|line)\b)", re.I)
+LOOSE = re.compile(r"\b(?:GRAVITAS|It|This) (?:\w+ )?(?:writes?|replaces?|stores?|deletes?|overwrites?|changes?) (?:it|them|all|everything)\b", re.I)
+
+
+def clarity(sections) -> list[str]:
+    """Sentences that a person who does not know the program would not understand.
+
+    A useful message tells the problem, its cause and a solution that the user can perform (Microsoft, Error Messages,
+    Windows design guidelines), with concrete steps and plain words (Nielsen, 10 usability heuristics, 9 and 10).
+    """
+    problems = []
+    for title, body in sections:
+        for found in LOOSE.finditer(body):
+            problems.append(f'CLARITY: "{found[0]}" does not say what or why (section {title})')
+        if not title.startswith("B."):
+            continue
+        for row in re.findall(r"(?m)^\|(.+)\|$", body):
+            cells = [cell.strip() for cell in row.split(" | ")]
+            if set(row) <= set("|- "):
+                continue
+            if cells[0] == "Message" or len(cells) != 3 or not all(cells):
+                if cells != HEADER:
+                    problems.append(f"CLARITY: a row needs {', '.join(HEADER)}: {row.strip()[:60]}")
+                continue
+            for name, cell in zip(HEADER[1:], cells[1:]):
+                plain = re.sub(r"\]\([^)]*\)", "]", cell)
+                if found := GUESS.search(plain):
+                    problems.append(f'CLARITY: "{found[0]}" in {name} of {cells[0]}: write the name of the thing')
+                if not re.search(r"[.)]$", plain):
+                    problems.append(f"CLARITY: {name} of {cells[0]} is not a complete sentence")
+            if not re.search(r"\*\*.+?\*\*|\]\(#|`|\bwindow\b|\bfield notes\b", cells[2]):
+                problems.append(f"CLARITY: What to do of {cells[0]} does not name a button, a window, a section or a file")
+    return problems
 
 
 def package() -> Path:
@@ -176,6 +215,8 @@ def check(guide=GUIDE, pdf=PDF) -> list[str]:
         pieces = [p.strip() for p in message.split("...") if p.strip()]
         if not any(all(p in t for p in pieces) for t in all_texts):
             problems.append(f'MESSAGE not in the program: "{message}"')
+
+    problems += clarity(sections)
 
     # references
     for label, target in re.findall(r"\[([^\]]+)\]\(#([^)]+)\)", without_code(text)):

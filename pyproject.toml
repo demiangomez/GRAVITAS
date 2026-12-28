@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-authors = [{ name = "Demián D. Gómez" }, { name = "Kevin Ahlgren" }, { name = "Michael G. Bevis" }, { name = "Franco S. Sobrero" }]
+authors = [{ name = "Demián D. Gómez" }, { name = "Franco S. Sobrero" }, { name = "Kevin Ahlgren" }, { name = "Michael G. Bevis" }]
 dependencies = [
     "numpy>=1.26",
     "scipy>=1.11",

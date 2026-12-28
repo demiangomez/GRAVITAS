@@ -30,6 +30,7 @@ from .safe_files import backup_path, finish_pending, read, restore, write_files
 
 VERSION = 1
 _versions = itertools.count(1)  # one for each time that a line is read or saved
+SAME_GRAVITY = 1e-6  # mGal: a smaller change of a reading is only the rounding of the computer
 STATION_FIELDS = ("name", "lat", "lon", "height", "offset", "x", "y", "z", "absolute_g", "uncertainty")
 
 
@@ -120,6 +121,10 @@ def line_to_dict(line: GravityLine) -> dict:
         "deltas": line.deltas,
         "residuals": line.residuals,
     }
+
+
+def _calibration_record(name: str, calibration) -> dict:
+    return {"format": "gravitas-gravimeter", "version": VERSION, "name": name, "calibration": calibration}
 
 
 def line_from_dict(content: dict, file_name: str) -> GravityLine:
@@ -333,13 +338,43 @@ class Project:
         write_files(self.folder, {self.folder / "project.json": self._database()})
 
     def save_instrument(self, name: str) -> None:
-        content = {
-            "format": "gravitas-gravimeter",
-            "version": VERSION,
-            "name": name,
-            "calibration": self.instruments[name],
-        }
+        content = _calibration_record(name, self.instruments[name])
         write_files(self.folder, {self.folder / "instruments" / f"{name}.json": content})
+
+    def lines_to_recalibrate(self, name: str, calibration) -> list[GravityLine]:
+        """Copies of the saved lines whose readings change with this calibration table, already converted with it.
+
+        An error, with the readings, when some of them are outside the table.
+        """
+        limit, outside, changed = 100.0 * (len(calibration) - 1), [], []
+        for line in self.lines:
+            found = [o for o in line.observations if o.instrument == name]
+            wrong = [o for o in found if not 0 <= o.reading <= limit]
+            outside += [f"line {line.file_name}, station {o.station.name}: {o.reading:.3f}" for o in wrong]
+            if found and not wrong:
+                new = line.deep_copy()
+                if new.recalibrate(name, self.instruments[name], calibration) > SAME_GRAVITY:
+                    changed.append(new)
+        if outside:
+            more = [f"... and {len(outside) - 12} more"] if len(outside) > 12 else []
+            raise GravitasError(
+                "calibration_error",
+                f"The new calibration goes from 0 to {limit:.0f} counter units, and these saved readings of gravimeter "
+                f"{name} are outside it:\n" + "\n".join(outside[:12] + more) + "\n\nNothing was saved. Check that you "
+                "pasted the complete table.",
+            )
+        return changed
+
+    def save_calibration(self, name: str, calibration, lines) -> None:
+        """Save the calibration of a gravimeter and the lines converted with it: all the files change, or none."""
+        contents = {self.folder / "instruments" / f"{name}.json": _calibration_record(name, calibration)}
+        contents |= {self.folder / "lines" / f"{line.file_name}.json": line_to_dict(line) for line in lines}
+        write_files(self.folder, contents)
+        self.instruments[name] = calibration
+        new = {line.file_name: line for line in lines}
+        for line in lines:
+            line.version = next(_versions)
+        self.lines = [new.get(line.file_name, line) for line in self.lines]
 
     def lines_using(self, instrument: str) -> list[str]:
         return [line.file_name for line in self.lines if instrument in line.instruments]

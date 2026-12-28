@@ -59,3 +59,11 @@ values and the solution that you should obtain (`expected_solution.txt`).
 uv tool upgrade gravitas-adjust
 uv tool uninstall gravitas-adjust
 ```
+
+## Authors
+
+Demián D. Gómez, Franco S. Sobrero, Kevin Ahlgren and Michael G. Bevis. To cite GRAVITAS, see `CITATION.cff`.
+
+## Use of AI tools
+
+AI tools were used to translate the code from MATLAB to Python and to systematize the tests.

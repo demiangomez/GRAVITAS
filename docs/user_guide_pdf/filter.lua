@@ -14,6 +14,30 @@ function Figure(f)
     '#shot("%s", %.1fcm)[%s]', "/" .. image.src, width, pandoc.utils.stringify(f.caption.long)))
 end
 
+-- The tables of messages are longer than a page: they go on in the next one, without cutting a row
+function Table(t)
+  if #t.colspecs ~= 3 or pandoc.utils.stringify(t.head):find("What happened", 1, true) == nil then return end
+  for k, width in ipairs({0.25, 0.32, 0.43}) do t.colspecs[k][2] = width end
+  return {pandoc.RawBlock("typst", "#[\n#show figure: set block(breakable: true)\n#set table.cell(breakable: false)"), t,
+          pandoc.RawBlock("typst", "]")}
+end
+
+-- A title in bold before a table stays in the page of the table
+function Blocks(blocks)
+  local out = pandoc.Blocks({})
+  for k, block in ipairs(blocks) do
+    local title = block.t == "Para" and #block.content == 1 and block.content[1].t == "Strong"
+    if title and blocks[k + 1] and blocks[k + 1].t == "Table" then
+      out:insert(pandoc.RawBlock("typst", "#block(sticky: true)["))
+      out:insert(block)
+      out:insert(pandoc.RawBlock("typst", "]"))
+    else
+      out:insert(block)
+    end
+  end
+  return out
+end
+
 function Div(d)
   for _, kind in ipairs(kinds) do
     if d.classes:includes(kind) then

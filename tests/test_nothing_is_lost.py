@@ -9,6 +9,7 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
 import psutil
 import pytest
 from conftest import EXAMPLE, control, press
@@ -72,9 +73,13 @@ def edit_absolute(main, answers):
     control(window, "txtAbsGrav").setText("980114.5")  # typed, without pressing Save value
 
 
+UPDATED = ("Update the lines", "Yes, update")
+
+
 def edit_calibration(main, answers):
     window = main.show_window(InstrumentsWindow)
-    control(window, "txtCalibration").setPlainText("0\n101\n202\n303")
+    table = main.project.instruments["g101"] * 1.01  # its lines are updated too, after two questions
+    control(window, "txtCalibration").setPlainText("\n".join(f"{v:.3f}" for v in table))
     control(window, "txtCalibration").document().setModified(True)  # as when it is typed or pasted
 
 
@@ -95,7 +100,7 @@ def test_closing_with_changes_asks(example, answers, edit, how, tmp_path, saved_
     assert window in example.windows and window.isVisible() and example.isVisible()
     assert example.project.folder == folder and contents(folder) == before
 
-    answers.give("Save")
+    answers.give("Save", *(UPDATED if edit is edit_calibration else ()))
     act()
     assert not example.windows and contents(folder) != before
 
@@ -153,6 +158,7 @@ def test_stations_dialog_asks(example, answers):
 
 
 def test_another_gravimeter_with_a_calibration_not_saved(example, answers):
+    table = np.round(example.project.instruments["g101"] * 1.01, 3)
     edit_calibration(example, answers)
     window = example.windows[-1].content
     window.drop.setCurrentIndex(1)
@@ -160,10 +166,10 @@ def test_another_gravimeter_with_a_calibration_not_saved(example, answers):
     window.selected()
     assert window.drop.currentText() == "g101" and window.unsaved()
     window.drop.setCurrentIndex(1)
-    answers.give("Save")
+    answers.give("Save", *UPDATED)
     window.selected()
     assert window.drop.currentText() == "g102" and not window.unsaved()
-    assert list(Project.open(example.project.folder).instruments["g101"]) == [0, 101, 202, 303]
+    assert list(Project.open(example.project.folder).instruments["g101"]) == list(table)
 
 
 # ------------------------------------------------- the program stops suddenly

@@ -111,7 +111,7 @@ A project is a folder that GRAVITAS fills with your gravimeters, lines, stations
 To open a project later, press **Set working folder** and select its folder.
 
 > [!IMPORTANT]
-> Do not rename, edit or move the files inside the project folder. GRAVITAS writes them.
+> GRAVITAS saves the stations, lines and calibration tables of the project in the files of this folder, and reads these files each time you open the project. If you edit the files by hand, or rename `project.json` or the folders, GRAVITAS may not be able to open the project. To copy a project or a line, see [Appendix C](#c-recovery-backups-and-shared-projects).
 
 > [!TIP]
 > **Example.** Make an empty folder `example_project` next to `gravitas_example`, and create the project there with the description `GRAVITAS example network`.
@@ -133,6 +133,10 @@ Press **Gravimeters** in the main window.
 > The name must be the one used in the line files, for example `g101`.
 
 **Scintrex CG-5 and CG-6.** These gravimeters give readings in mGal. Paste the table of the file `gravitas_example/scintrex_unit_calibration.txt` (0, 100, 200, up to 7000).
+
+To change the calibration of a gravimeter, select the gravimeter, paste the new table and press **Save**. If the project has saved lines measured with this gravimeter, GRAVITAS will ask you if you want to update these lines with the new calibration.
+
+If you accept, the gravity differences of these lines will change, and you cannot undo this change. Repeat the network adjustment after the update. If you press **Cancel**, the new calibration will not be saved and the lines will not change.
 
 **Remove** deletes the selected gravimeter. A gravimeter used in a saved line cannot be removed.
 
@@ -438,57 +442,59 @@ The command of [Section 1](#1-install-gravitas) makes the folder `gravitas_examp
 
 ## B. Messages and what to do
 
-Most messages say what to do. This list has the ones that need more explanation, grouped by the window where they appear.
+This list explains the messages that need more detail.
 
 ### Main window
 
-| Message | What to do |
-|---|---|
-| "Damaged project files" | Accept the previous version that GRAVITAS offers, or put back your own copy of the file. |
-| "Work that was not saved" | Press **Recover**, check the changes in their window and save them there. |
-| "Project already open" | Use the window where the project is open, or close it. |
-| "Project open on another computer" | Ask who has it open. Press **Open anyway** only if nobody is working on it. |
-| "The map is drawn without relief" | Connect to the internet and open the window again. The rest of the window works without it. |
+| Message | What happened | What to do |
+|---|---|---|
+| "GRAVITAS cannot read these files of the project" | Some files of the project are damaged. GRAVITAS has a copy of each file in the folder `backup`, from before the last time that you saved. | Press **Use the previous version**. GRAVITAS replaces the damaged files with the copies and opens the project. Your last change in those files is lost: open those lines, gravimeters or stations, and enter the change again. |
+| "This project cannot be opened, because GRAVITAS cannot read these files" | Some files of the project are damaged, and GRAVITAS does not have a good copy of every damaged file. | If you made a copy of the project before, copy the files of the message from your copy to the same folder of the project (for example, the file of a line to the folder `lines`). Then open the project again. If you have no copy, see "Report a problem" in [Appendix C](#c-recovery-backups-and-shared-projects). |
+| "Work that was not saved" | GRAVITAS or the computer stopped before you saved your last changes. GRAVITAS kept a copy of the changes. | Press **Recover**. A window opens with your changes. Check the values and press **Save line** or **Save** in that window. If you press **Discard**, the changes are lost. |
+| "Project already open" | The same project is open in another GRAVITAS window on this computer. | Continue in the other window. If you want to use the new window, close the other window first and open the project again. |
+| "Project open on another computer" | Another person has the project open, or GRAVITAS did not close correctly on the other computer. | Press **Cancel** and ask the other person to close GRAVITAS. Press **Open anyway** only if you are sure that nobody is using the project. If two people save at the same time, the changes of one person are lost. |
+| "The map is drawn without relief" | GRAVITAS could not download the elevation data, usually because there is no internet connection. | You can continue: the stations and lines on the map are correct. To see the relief, connect to the internet and leave the window open. GRAVITAS tries again every minute. |
 
 ### Gravimeters
 
-| Message | What to do |
-|---|---|
-| "Paste only the column of values in mGal of the calibration table" | The box is empty or has something that is not a number, for example a title. Correct it and press **Save**. |
-| "The calibration was not saved: value ... is not larger than value ..." | Check that you pasted the cumulative values in mGal, not the interval factors. |
-| "Gravimeter ... was not removed, because these saved lines were measured with it" | Keep the gravimeter. To correct its table, paste the new one and press **Save**. |
+| Message | What happened | What to do |
+|---|---|---|
+| "Paste only the column of values in mGal of the calibration table" | The box **Calibration curve** is empty or contains text, for example the title of a column. | Delete the text, leave only the numbers in mGal, and press **Save**. |
+| "The calibration was not saved: value ... is not larger than value ..." | Each value of the table must be larger than the value before. You probably pasted another column of the table, for example the factors. | Paste the column with the total value in mGal at the counter readings 0, 100, 200, and so on. Then press **Save**. |
+| "Gravimeter ... was not removed, because these saved lines were measured with it" | The lines in the message need the calibration of this gravimeter, so GRAVITAS did not delete the gravimeter. | If you only want to correct the calibration, paste the new table and press **Save**. If you want to delete the gravimeter, first take the lines of the message out of the project ([Appendix C](#c-recovery-backups-and-shared-projects)). The readings of the other gravimeters in those lines also go out. |
 
 ### Gravity lines
 
-| Message | What to do |
-|---|---|
-| "There is no calibration file for gravimeter ..." | Enter the gravimeter ([Section 4](#4-enter-the-gravimeters)) with the name used in the file. |
-| "The calibration file of gravimeter ... has no calibration values" | The gravimeter was created, but its table was not saved. Paste it and press **Save**. |
-| "Readings in the file you are loading that are outside the calibration table of their gravimeter" | Check the reading, and that the sheet has the name of the right gravimeter. |
-| "The file you are loading was measured on a different date from the line already in this window" | If it is another survey, close the window without saving and load each file in a new line. |
-| "... measurements of the file you are loading were not added" | All the gravimeters of a line must measure the same stations. Load the file in a new line. |
-| "Offsets in the file you are loading differ from the offsets stored in the project" | Check them in the field records. GRAVITAS uses the stored ones. |
-| "Coordinates in the file you are loading differ from the coordinates stored in the project" | Check that it is the same station. GRAVITAS uses the stored ones. |
-| "Instrument without closure!" | It repeated no station in this line, so it has no drift or residuals. |
+| Message | What happened | What to do |
+|---|---|---|
+| "There is no calibration file for gravimeter ..." | The file has readings of a gravimeter that is not in the project. | If the name in the file is correct, add the gravimeter with the same name ([Section 4](#4-enter-the-gravimeters)). If the name is wrong, correct the name in the file (in an Excel file, the name of the sheet). Then load the file again. |
+| "The calibration file of gravimeter ... has no calibration values" | The gravimeter is in the project, but its calibration table is empty. | Press **Gravimeters** in the main window, select the gravimeter, paste its calibration table and press **Save**. Then load the file again. |
+| "Readings in the file you are loading that are outside the calibration table of their gravimeter" | A reading is larger than the last counter reading of the calibration table. The reading has a typing error, the sheet has the name of another gravimeter, or the table is incomplete. | Compare the readings of the message with your field notes, and check the name of the gravimeter in the file. If something is wrong, correct the file. If both are correct, paste the complete calibration table ([Section 4](#4-enter-the-gravimeters)). Then load the file again. |
+| "The file you are loading was measured on a different date from the line already in this window" | The window already had a line, and the new file is from another day. GRAVITAS added the readings of the new file to that line, so the line now has readings of two days. | If the two files are from the same survey, you can press **Save line**. If they are from different surveys, do not save. Close the window and press **Don't save**. Then open the window again and load each file separately: load the file, press **Save line**, and press **New line**. |
+| "... measurements of the file you are loading were not added" | The file has stations that are not in the line of the window. In a line, all the gravimeters must measure the same stations. GRAVITAS added only the readings of the other stations. | If the file belongs to another line, or a station name in the file is wrong, do not save. Close the window and press **Don't save**. Correct the names in the file, open the window again, and load the files of each line separately. If the names are correct, you can press **Save line**, but the line will not have the readings of the stations in the message. |
+| "Offsets in the file you are loading differ from the offsets stored in the project" | The vertical offset of a station in the file is not the offset that the project already has. GRAVITAS used the offset of the project, not the offset of the file. | Check the offset of the station in your field notes. If the offset of the project is correct, press **Save line**. If the offset of the project is wrong, type the correct value in the column **Offset** of the table and press **Save line**. This corrects only the open line: do the same in the other lines with that station. |
+| "Coordinates in the file you are loading differ from the coordinates stored in the project" | A station of the file has the same name as a station of the project, but is more than 100 m away. GRAVITAS used the coordinates of the project. | If both are the same station, you can press **Save line**. If they are different stations, close the window and press **Don't save**, change the name of the station in the file, and load the file again. |
+| "Instrument without closure!" | The selected gravimeter did not measure the same stations again in this line, so GRAVITAS cannot calculate the drift. The network adjustment does not use the readings of this gravimeter in this line. | Check if a reading is missing or switched off in the column **Active?**. If the gravimeter really measured each station only once, you do not need to do anything. |
 
 ### Network adjustment and LOOCV
 
-| Message | What to do |
-|---|---|
-| "The project changed" | Close the adjustment window and open it again to use the changes. |
-| "AG value(s) outside the range of surface gravity in mGal" | Type the value in mGal, not in m/s². |
-| "The network has no redundancy" | Add lines that close loops, more gravimeters or more AG stations. |
-| "The a priori uncertainty of gravimeter ... cannot be estimated" | Add lines with more stations for that gravimeter, or switch off its lines. |
-| "... were left out because they are not tied to any active AG station" | Add an AG station in that part of the network, or accept that it is left out. |
-| "The adjustment did not pass the chi-square test" | Follow the steps below. |
-| "LOOCV needs at least two AG stations" | Add an AG station, or switch on one that is off. |
+| Message | What happened | What to do |
+|---|---|---|
+| "The project changed" | You changed lines, stations or AG values after you opened the adjustment window. The window still has the old values. | Close the adjustment window, press **Network adjustment** in the main window, and press **Adjust Network** again. |
+| "AG value(s) outside the range of surface gravity in mGal" | The gravity value of an AG station has the wrong units or a typing error. | Press **Absolute gravity** in the main window and correct the value. For example, type 979812.345 (mGal), not 9.79812345 (m/s²). |
+| "The network has no redundancy" | The network has only the minimum number of measurements, so GRAVITAS cannot calculate the uncertainties. | Check in the adjustment window if there are lines switched off (in blue), and double-click those lines to include the measurements. If no line is switched off, the network needs more field measurements: lines that connect the stations by another path, another gravimeter, or another AG station. |
+| "The a priori uncertainty of gravimeter ... cannot be estimated" | This gravimeter has too few repeated measurements to calculate its uncertainty. | Load more lines measured with this gravimeter, if you have more lines. If not, double-click the lines of the message to leave those lines out, and press **Adjust Network** again. |
+| "... were left out because they are not tied to any active AG station" | No line connects these stations with an AG station, so GRAVITAS cannot calculate their gravity. The results of the other stations are correct. | Check if an AG station or a line is switched off (in blue), and double-click the name to use that station or line. If nothing is switched off, load the line that connects these stations with the network, or add an AG station ([Section 7](#7-enter-the-absolute-gravity-stations)). |
+| "The adjustment did not pass the chi-square test" | The differences between the measurements are not consistent with their uncertainties. There can be a wrong reading, time, station name or AG value. | Find the wrong measurement with the list **Outlier information**: follow the steps below this table. Do not use the solution before you check the measurements. |
+| "LOOCV needs at least two AG stations" | The validation leaves one AG station out and uses the others, so one AG station is not enough. | Check if an AG station is switched off (in blue), and double-click its name to use the station. If the project has only one AG station, add another ([Section 7](#7-enter-the-absolute-gravity-stations)), or do not use the LOOCV. |
 
 ### If the chi-square test does not pass
 
-1. Look at **Outlier information** and find the lines and gravimeters that are repeated.
-2. Open those lines and check their readings, times and stations ([Section 5](#5-import-the-gravity-lines)).
-3. Check the values of the AG stations ([Section 7](#7-enter-the-absolute-gravity-stations)).
-4. Close the adjustment window, open it again to read your changes, and adjust.
+1. In the adjustment window, look at the list **Outlier information**. Write down the lines and gravimeters that appear more than once. If none is repeated, write down all the lines of the list.
+2. In the main window, press **Gravity lines**, and open each of those lines with **Open line**. Compare the readings, times and station names with your field notes. Correct the errors and press **Save line**.
+3. In the main window, press **Absolute gravity**. Compare the values of the AG stations with their reports.
+4. Close the adjustment window, open the window again, and press **Adjust Network**.
+5. If the test still does not pass, double-click one of the lines that you wrote down, to leave the line out, and press **Adjust Network** again. Repeat with each line. If the test passes without a line, that line probably has the error.
 
 ## C. Recovery, backups and shared projects
 
@@ -506,6 +512,18 @@ Most messages say what to do. This list has the ones that need more explanation,
 | `lines` | One file for each gravity line |
 | `instruments` | One calibration file for each gravimeter |
 | `backup` | The previous version of each file |
+
+**Copy projects and lines.** Close GRAVITAS before you copy or move the files of a project.
+
+To copy a project, or to make a backup, copy the whole project folder. You can open the copy in GRAVITAS as any other project.
+
+To take a line out of a project, move the file of the line out of the folder `lines`. The next time you open the project, the line will not be in the list. To recover the line, move the file back to the folder `lines`.
+
+To use a line in another project, copy the file of the line to the folder `lines` of the other project. The other project must already have the stations and gravimeters of the line.
+
+If a station is missing, GRAVITAS will show its name and will not run the network adjustment. In that case, do not copy the file of the line. Load the original field file of the line in the other project, and GRAVITAS will add the missing stations. If you corrected the line in the first project, make the same corrections again.
+
+Do not copy the file `project.json` from one project to another. If you do this, the stations, coordinates and AG values of the second project will be lost, and the project will have those of the first one.
 
 **Report a problem.** Choose **Tools > Open the folder of the session logs** and send the last file to the authors. It has the actions of the session and the errors. It can have names of stations and lines, but no gravity values, readings or coordinates.
 

@@ -14,7 +14,7 @@ import numpy as np
 from scipy.linalg import lapack
 
 from .errors import GravitasError
-from .observation import FREE_AIR_GRADIENT, Direction, Observation, epoch_of
+from .observation import FREE_AIR_GRADIENT, Direction, Observation, calibrated_reading, epoch_of
 from .station import Station, find_station
 from .tide import gravity_tide
 
@@ -286,6 +286,27 @@ class GravityLine:
             if other is not observation and other.station.name == observation.station.name:
                 other.reduced_g += FREE_AIR_GRADIENT * (value - old)
         self.compute_deltas()
+
+    def recalibrate(self, instrument: str, old, new) -> float:
+        """Readings of a gravimeter from its old calibration table to a new one; returns the largest change (mGal).
+
+        Only the part of the calibration changes. The tide and the offset stay as they were saved, and so does what was
+        edited or switched off: projects of earlier versions can have another tide in the saved values. A reading that is
+        outside the old table is converted from the start.
+        """
+        largest = 0.0
+        for o in self.observations:
+            if o.instrument != instrument:
+                continue
+            if not 0 <= o.reading <= 100.0 * (len(old) - 1):
+                o.reduce(new)
+                largest = np.inf
+                continue
+            change = calibrated_reading(new, o.reading) - calibrated_reading(old, o.reading)
+            o.reduced_g += change
+            largest = max(largest, abs(change))
+        self.compute_deltas()
+        return largest
 
     def add_observation(self, observation: Observation, warn=None, ask_conversion=None) -> bool:
         """Insert a copy of the observation. Returns False when it was not added.

@@ -5,14 +5,15 @@ Robot of the windows of GRAVITAS, on the example network (synthetic data only), 
 
 Every step acts on one control of a visible window: a click, a double click, the keyboard, text (good and bad), a file
 (good, damaged, of another kind, or none), closing a window, also while something runs. The controls used least go first.
-It fails when there is an unexpected error, when the windows do not answer for more than 1 s (criterion of the plan) or
-the program is stuck for 120 s, or when the project on the disk cannot be opened again. The memory is written every 500
-actions. --seed chooses the actions. Output: robot.log (actions), findings.txt, controls.csv, memory.csv.
+It fails when there is an unexpected error, when the windows do not answer for more than 1 s or
+the program is stuck for 120 s, when the project on the disk cannot be opened again, or when closed dialogs stay in memory.
+The memory is written every 500 actions. --seed chooses the actions. Output: robot.log (actions), findings.txt, controls.csv, memory.csv.
 """
 
 import argparse
 import csv
 import faulthandler
+import gc
 import os
 import random
 import shutil
@@ -29,7 +30,7 @@ parser.add_argument("--actions", type=int, default=0)
 parser.add_argument("--hours", type=float, default=0)
 parser.add_argument("--seed", type=int, default=1)
 parser.add_argument("--slow", type=float, default=1, help="how many times slower this computer is (shared machines)")
-parser.add_argument("--fault", choices=["error", "freeze", "damage", "idle"])
+parser.add_argument("--fault", choices=["error", "freeze", "damage", "idle", "keep"])
 options = parser.parse_args()
 OUT = options.out.resolve()
 shutil.rmtree(OUT / "work", ignore_errors=True)
@@ -40,6 +41,8 @@ if os.environ.get("ROBOT_INSTALLED") != "1":
     sys.path.insert(0, str(HERE / "src"))
 
 import psutil  # noqa: E402
+import shiboken6  # noqa: E402
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg  # noqa: E402
 from PySide6.QtCore import QEvent, QPoint, Qt, QTimer  # noqa: E402
 from PySide6.QtGui import QAction, QDesktopServices  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
@@ -49,6 +52,7 @@ from PySide6.QtWidgets import (  # noqa: E402
     QApplication,
     QComboBox,
     QDateTimeEdit,
+    QDialog,
     QFileDialog,
     QLineEdit,
     QMenu,
@@ -233,8 +237,10 @@ def name_of(widget, window):
 
 def controls(window):
     found = []
-    for widget in window.findChildren(QWidget):
-        kinds = (QAbstractButton, QLineEdit, QComboBox, QAbstractItemView, QPlainTextEdit, QDateTimeEdit)
+    kinds = (QAbstractButton, QLineEdit, QComboBox, QAbstractItemView, QPlainTextEdit, QDateTimeEdit)
+    # never findChildren(QWidget): dialogs that were closed then stay in memory (0.8 KB per action, 2026-12-28)
+    every = [QWidget] if options.fault == "keep" else [*kinds, FigureCanvasQTAgg]
+    for widget in [w for kind in every for w in window.findChildren(kind)]:
         inside = isinstance(widget.parent(), (QComboBox, QDateTimeEdit)) or isinstance(widget, QMenu)
         if (
             isinstance(widget, kinds)
@@ -518,6 +524,10 @@ print(
 )
 if done[0] < 0.25 * count:  # measured: 0.52 to 0.58
     finding("ROBOT THAT DOES NOTHING", f"{count} actions, but the program wrote only {done[0]} lines in its log")
+gc.collect()
+stay = Counter(type(o).__name__ for o in gc.get_objects() if isinstance(o, QDialog) and not shiboken6.isValid(o))
+if sum(stay.values()) > 10:  # measured in 1500 actions: 0 of 444 dialogs, and 74 of 203 with the fault "keep"
+    finding("CLOSED DIALOGS STAY IN MEMORY", str(dict(stay)))
 kinds = Counter(kind for kind, _ in findings)
 own = [kind for kind, _ in findings if kind != MATPLOTLIB]
 print("ROBOT:", f"PASS ({len(findings)} inside matplotlib)" if not own else f"FAIL {dict(kinds)}", flush=True)

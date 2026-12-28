@@ -205,6 +205,22 @@ class StatisticsWindow(QWidget):
         self.save()
         return not self.changed
 
+    def unsaved_lines(self) -> dict:
+        return {self.lines[row].file_name: self.lines[row] for row in sorted(self.changed)}
+
+    def lines_updated(self):
+        """The saved lines were converted with another calibration: show the new values and keep the changes made here."""
+        saved = {line.file_name: line for line in self.project.lines}
+        for row, line in enumerate(self.lines):
+            new = saved.get(line.file_name)
+            if row not in self.changed and new is not None and new.version != line.version:
+                self.lines[row] = self.map.lines[row] = new
+        self.sigma = residual_std(self.lines)
+        self.fill_lines(self.line_list.currentRow())
+        self.line_selected()
+        for row in list(self.plots):
+            self.plot(row, False)
+
     def drafts(self) -> dict[str, dict]:
         lines = [self.lines[row] for row in sorted(self.changed)]
         return {f"statistics_{line.file_name}": line_draft(line.file_name, line) for line in lines}

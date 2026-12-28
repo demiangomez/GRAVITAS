@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 
 DOCS = Path(__file__).resolve().parent
+TOP, BOTTOM = 59, 54  # points: margins of template.typ (2.1 and 1.9 cm)
 sys.path.insert(0, str(DOCS.parent / "tools"))
 
 from check_user_guide import GUIDE, PDF, contents_of, fingerprint  # noqa: E402
@@ -20,6 +21,22 @@ from check_user_guide import GUIDE, PDF, contents_of, fingerprint  # noqa: E402
 
 def quoted(text) -> str:
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def layout_problems(pdf) -> list[str]:
+    """Text over the bottom margin (a table that does not fit in its page) and pages with only a heading."""
+    words = subprocess.run(["pdftotext", "-bbox", str(pdf), "-"], capture_output=True, text=True, check=True).stdout
+    problems = []
+    for number, page in enumerate(words.split("<page ")[1:], start=1):
+        height = float(re.search(r'height="([\d.]+)"', page)[1])
+        found = [(float(a), float(b), w) for a, b, w in re.findall(r'yMin="([\d.]+)".*?yMax="([\d.]+)">(.*?)</word>', page)]
+        body = [(b, w) for a, b, w in found if a > TOP and not (a > height - BOTTOM and w == str(number))]
+        below = [w for b, w in body if b > height - BOTTOM + 2]
+        if below:
+            problems.append(f"page {number}: text over the bottom margin: {' '.join(below[:6])}")
+        if len(body) < 10:
+            problems.append(f"page {number}: almost empty: {' '.join(w for _, w in body)}")
+    return problems
 
 
 def main() -> int:
@@ -51,6 +68,10 @@ def main() -> int:
     if broken:  # somebody will copy it from the PDF
         PDF.unlink()
         print("COMMANDS broken in two lines in the PDF (it was not kept):", *broken, sep="\n  ")
+        return 1
+    if wrong := layout_problems(PDF):
+        PDF.unlink()
+        print("LAYOUT of the PDF (it was not kept):", *wrong, sep="\n  ")
         return 1
     pages = len(re.findall(rb"/Type\s*/Page\b", PDF.read_bytes()))
     print(f"{PDF.name}: {pages or 'unknown number of'} pages")
