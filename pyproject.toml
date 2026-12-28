@@ -19,13 +19,14 @@ classifiers = [
     "Topic :: Scientific/Engineering",
 ]
 authors = [{ name = "Demián D. Gómez" }, { name = "Franco S. Sobrero" }, { name = "Kevin Ahlgren" }, { name = "Michael G. Bevis" }]
+# the lowest versions are tested in every push (job oldest); matplotlib before 3.10.7 draws in windows already closed
 dependencies = [
     "numpy>=1.26",
     "scipy>=1.11",
     "openpyxl>=3.1",
     "xlrd>=2.0.1",
     "xlwt>=1.3.0",
-    "matplotlib>=3.8",
+    "matplotlib>=3.10.7",
     "PySide6-Essentials>=6.9",
 ]
 

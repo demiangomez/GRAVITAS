@@ -5,6 +5,20 @@ on:
   workflow_call:
   workflow_dispatch:
 jobs:
+  oldest:  # the lowest version of each package that pyproject.toml accepts, without the add-on [matlab] (it needs a newer numpy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - name: Libraries of Qt
+        run: sudo apt-get update -q && sudo apt-get install -y -q libegl1 libgl1 libxkbcommon0 libdbus-1-3 libfontconfig1
+      - run: bash tools/install_oldest.sh clean
+      - run: bash tools/test_installed_package.sh clean
   test:
     strategy:
       fail-fast: false
