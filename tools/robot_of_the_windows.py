@@ -5,7 +5,7 @@ Robot of the windows of GRAVITAS, on the example network (synthetic data only), 
 
 Every step acts on one control of a visible window: a click, a double click, the keyboard, text (good and bad), a file
 (good, damaged, of another kind, or none), closing a window, also while something runs. The controls used least go first.
-It fails when there is an unexpected error, when the windows do not answer for more than 1 s (criterion of the plan) or
+It fails when there is an unexpected error, when the windows do not answer for more than 1 s or
 the program is stuck for 120 s, when the project on the disk cannot be opened again, or when closed dialogs stay in memory.
 The memory is written every 500 actions. --seed chooses the actions. Output: robot.log (actions), findings.txt, controls.csv, memory.csv.
 """
