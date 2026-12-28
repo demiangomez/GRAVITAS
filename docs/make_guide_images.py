@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (  # noqa: E402
 
 from gravitas_adjust.app import make_application  # noqa: E402
 
+VERSION = "2.0.0"  # in the picture of the main window; the check of the guide compares it with the cover
 OUT = Path(os.environ.get("GUIDE_IMAGES", ROOT / "docs" / "user_guide_images"))
 app = make_application()
 sys.excepthook = sys.__excepthook__
@@ -135,6 +136,7 @@ def main():
     work = Path(tempfile.mkdtemp())
     folder = work / "example_project"
     folder.mkdir()
+    main_window.__version__ = VERSION  # used from the source code the program has no version
     window = main_window.MainWindow()
     window.show()
 
@@ -262,6 +264,8 @@ def main():
         ["openProject", *("task_" + tag for tag in
                         ("mnuAddInstrument", "mnuGravityLine", "mnuUpdateCoordinates", "mnuAbsoluteGravity", "mnuAdjust"))],
     )
+    shown = [w.text() for w in window.findChildren(main_window.QLabel) if w.text().startswith("Version ")]
+    marks_of["version"] = shown  # read in the window
     (OUT / "marks.json").write_text(json.dumps(dict(sorted(marks_of.items())), indent=1) + "\n")
     window.close_project_windows()
 

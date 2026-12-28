@@ -307,7 +307,8 @@ def test_empty_project(main, answers, dialog_script, tmp_path):
     dialog_script.append(lambda d: d.accept())
     answers.give("Yes")
     assert main.open_folder(tmp_path)
-    for tag, title in (("mnuAdjust", "No gravity lines"), ("cmdLineStats", "No gravity lines"), ("mnuExportDatabase", "No stations"),
+    for tag, title in (("mnuAdjust", "No gravity lines"), ("cmdLineStats", "No gravity lines"),
+                       ("mnuExportDatabase", "No stations"),
                        ("mnuInstDrifts", "No gravimeter calibrations"), ("mnuAbsoluteGravity", "No stations"),
                        ("mnuUpdateCoordinates", "No stations")):
         menu(main, tag)

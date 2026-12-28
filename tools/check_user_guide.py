@@ -208,6 +208,9 @@ def check(guide=GUIDE, pdf=PDF) -> list[str]:
     # images and their numbers
     folder = guide.parent / f"{guide.stem.lower()}_images"
     marks = json.loads((folder / "marks.json").read_text(encoding="utf-8"))
+    cover = re.search(r"\[(Version \d+\.\d+)\]", (ROOT / "docs/user_guide_pdf/template.typ").read_text(encoding="utf-8"))[1]
+    if [shown.rsplit(".", 1)[0] for shown in marks.get("version", [])] != [cover]:
+        problems.append(f"VERSION in the picture of the main window: {marks.get('version')}; the cover says {cover}")
     used = set()
     for title, body in sections:
         found = list(re.finditer(r"!\[([^\]]*)\]\(([^)]+)\)", body))

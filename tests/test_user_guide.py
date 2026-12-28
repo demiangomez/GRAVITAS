@@ -85,6 +85,16 @@ def test_each_error_is_found(name, tmp_path):
         assert any(p.startswith(expected) for p in check(guide, pdf=None))
 
 
+def test_the_version_of_the_picture_is_the_one_of_the_cover(tmp_path):
+    folder = tmp_path / "user_guide_images"
+    shutil.copytree(GUIDE.parent / "user_guide_images", folder)
+    (tmp_path / GUIDE.name).write_text(TEXT, encoding="utf-8")
+    marks = (folder / "marks.json").read_text(encoding="utf-8")
+    assert "Version 2.0.0" in marks
+    (folder / "marks.json").write_text(marks.replace("Version 2.0.0", "Version source code"), encoding="utf-8")
+    assert any(problem.startswith("VERSION") for problem in check(tmp_path / GUIDE.name))
+
+
 def test_the_numbers_are_the_ones_of_the_program(saved_example):
     from gravitas_adjust.core.adjustment import Adjustment
     from gravitas_adjust.core.loocv import loocv
