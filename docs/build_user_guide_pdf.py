@@ -1,7 +1,7 @@
 """PDF of the user guide, made from the same Markdown file that GitHub shows.
 
 Usage: python docs/build_user_guide_pdf.py       (needs pandoc, typst, pdftotext, and the fonts
-Times New Roman, Arial and Menlo)
+Source Sans 3, from github.com/adobe-fonts/source-sans, and Menlo)
 The contents page comes from the section Contents of the guide. The PDF keeps the fingerprint of the text and of the
 images, and tools/check_user_guide.py fails when the PDF is older than them.
 """
@@ -36,7 +36,7 @@ def layout_problems(pdf) -> list[str]:
             problems.append(f"page {number}: text over the bottom margin: {' '.join(below[:6])}")
         last = number == words.count("<page ")
         if number == 1:  # the cover
-            if [w for _, w in body][:3] != ["User", "guide", "GRAVITAS"]:
+            if [w for _, w in body][:2] != ["User", "guide"]:
                 problems.append("page 1: it is not the cover")
         elif len(body) < 10 or (not last and max(b for b, _ in body) < height / 5):
             problems.append(f"page {number}: almost empty: {' '.join(w for _, w in body[:12])}")
@@ -75,6 +75,12 @@ def main() -> int:
     if broken:  # somebody will copy it from the PDF
         PDF.unlink()
         print("COMMANDS broken in two lines in the PDF (it was not kept):", *broken, sep="\n  ")
+        return 1
+    fonts = subprocess.run(["pdffonts", str(PDF)], capture_output=True, text=True, check=True).stdout
+    others = {name for name in re.findall(r"(?m)^[A-Z]{6}\+(\S+)", fonts) if not name.startswith(("SourceSans3", "Menlo"))}
+    if others or "SourceSans3" not in fonts:  # typst uses another font without stopping when one is missing
+        PDF.unlink()
+        print(f"FONTS of the PDF (it was not kept): {', '.join(sorted(others)) or 'Source Sans 3 is missing'}")
         return 1
     if wrong := layout_problems(PDF):
         PDF.unlink()
