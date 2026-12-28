@@ -62,12 +62,12 @@
 
 // cover: the red banner of the program with its logo and lettering, the kind of document, the authors and the version
 #[
-  #place(top + left, dx: -2.5cm, dy: 3.2cm, rect(fill: scarlet, width: 21.59cm, height: 5.2cm))
-  // the drawing of the logo has an empty edge of .33 cm: with it, the logo and the texts begin at the same distance
-  #place(top + left, dx: .57cm, dy: 3.2cm, block(height: 5.2cm, align(horizon, grid(columns: 2, column-gutter: .9cm,
-    align: horizon, image("/user_guide_pdf/logo.svg", height: 2.7cm, alt: "Logo of GRAVITAS"),
-    image("/user_guide_pdf/wordmark.svg", height: 1.35cm, alt: "GRAVITAS")))))
-  #place(top + left, dx: .9cm, dy: 10.2cm)[
+  #place(top + left, dx: -2.5cm, dy: 3.2cm, rect(fill: scarlet, width: 21.59cm, height: 3.5cm))
+  // the drawing of the logo has an empty edge of .27 cm: with it, the logo and the texts begin at the same distance
+  #place(top + left, dx: .63cm, dy: 3.2cm, block(height: 3.5cm, align(horizon, grid(columns: 2, column-gutter: .9cm,
+    align: horizon, image("/user_guide_pdf/logo.svg", height: 2.2cm, alt: "Logo of GRAVITAS"),
+    image("/user_guide_pdf/wordmark.svg", height: 1.1cm, alt: "GRAVITAS")))))
+  #place(top + left, dx: .9cm, dy: 8.5cm)[
     #text(28pt, weight: "bold", fill: rgb("#3C4043"))[User guide]
     #v(.1cm)
     #text(16pt, fill: rgb("#3C4043"))[Adjustment of terrestrial gravity networks]]
