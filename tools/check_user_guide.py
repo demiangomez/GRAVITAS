@@ -30,7 +30,8 @@ PDF = ROOT / "docs" / "GRAVITAS_user_guide_v2.pdf"
 WORDS, LONGEST = 6300, 75
 WINDOWS = range(2, 14)  # sections that explain a window
 EMPHASIS = {"UTC", "mGal", "ellipsoidal heights (WGS84)"}  # bold for its importance, not a name of the program
-NO_NAME = {"Table of readings", "Graph", "Results", "Map", "Summary"}  # parts of a window that have no title in it
+NO_NAME = {"Table of readings", "Graph", "Results", "Map", "Summary",  # parts of a window that have no title in it
+           "New issue"}  # button of GitHub
 
 
 HEADER = ["Message", "What happened", "What to do"]

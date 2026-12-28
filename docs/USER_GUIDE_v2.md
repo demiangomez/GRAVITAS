@@ -525,7 +525,9 @@ If a station is missing, GRAVITAS will show its name and will not run the networ
 
 Do not copy the file `project.json` from one project to another. If you do this, the stations, coordinates and AG values of the second project will be lost, and the project will have those of the first one.
 
-**Report a problem.** Choose **Tools > Open the folder of the session logs** and send the last file to the authors. It has the actions of the session and the errors. It can have names of stations and lines, but no gravity values, readings or coordinates.
+**Report a problem.** Write what you did and what happened in the [Issues page of GRAVITAS](https://github.com/demiangomez/GRAVITAS/issues) (you need a free GitHub account): press **New issue** and describe the problem. Add the last log file: choose **Tools > Open the folder of the session logs** and drag the newest file to the text of the issue.
+
+The Issues page is public. The log file has the actions of the session and the errors. It can have names of stations and lines, but no gravity values, readings or coordinates. If those names are confidential, delete them from the file first.
 
 ## D. Projects of the MATLAB version
 
