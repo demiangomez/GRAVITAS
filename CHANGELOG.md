@@ -3,7 +3,7 @@
 Versions have the form N.N.N: the first number changes when projects or results are no longer compatible, the second when
 there are new functions, and the third when there are only corrections.
 
-## 2.0.0 (not published yet)
+## 2.0.0 (2026-12-29)
 
 First version in Python. It replaces the MATLAB version (1.1.0), which is no longer maintained.
 
