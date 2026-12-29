@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+dist/
+.DS_Store
+.pytest_cache/
+# never real gravity data: project files, solutions and geoid grids
+*.mat
+!src/gravitas_adjust/data/**/*.mat
+egm2008/
+reference_values/
+.ruff_cache/
+clean/
