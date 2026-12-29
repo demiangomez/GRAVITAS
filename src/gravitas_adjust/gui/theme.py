@@ -309,6 +309,7 @@ QMenu::item:selected {{ background-color: {GREY_LIGHT}; color: {SCARLET_DARK}; }
 QMenu::item:disabled {{ color: {DISABLED}; }}
 
 QToolBar {{ background-color: {CARD}; border: none; spacing: 2px; padding: 2px; }}
+QToolBar[plain="true"] {{ background-color: {BACKGROUND}; }}
 QToolBar QToolButton {{ border: none; border-radius: 8px; padding: 4px; }}
 QToolBar QToolButton:hover {{ background-color: {HOVER}; }}
 QToolBar QToolButton:checked, QToolBar QToolButton:pressed {{ background-color: {GREY_LIGHT}; }}

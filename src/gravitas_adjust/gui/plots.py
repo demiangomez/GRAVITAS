@@ -7,10 +7,12 @@ from pathlib import Path
 import numpy as np
 from matplotlib import rc_context, rcParamsDefault
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
-from matplotlib.dates import AutoDateLocator, ConciseDateFormatter
+from matplotlib.dates import AutoDateLocator, ConciseDateFormatter, date2num
 from matplotlib.figure import Figure
+from matplotlib.textpath import TextPath
+from matplotlib.transforms import ScaledTranslation
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QMainWindow
+from PySide6.QtWidgets import QFrame, QMainWindow, QScrollArea
 from scipy.stats import norm
 
 from ..core.distance import geodesic_distance
@@ -22,7 +24,13 @@ STYLES = ("-", "--", ":", "-.")
 GRAVITY, RESIDUAL, LIMIT = theme.GRAVITY, theme.RESIDUAL, theme.LIMIT
 BAR = {"color": theme.GREY, "edgecolor": theme.SECONDARY, "linewidth": 0.6}
 GRID = {"linewidth": 0.8, "color": theme.HOVER}
+ROW_HEIGHT = 230  # of the graph of a gravimeter, in a window with several
 CURVE = {"marker": "o", "mfc": "none", "ms": 5, "lw": 1}
+
+
+class _Canvas(FigureCanvasQTAgg):
+    def wheelEvent(self, event):
+        event.ignore()  # the wheel moves the scroll bar of the window
 
 
 class PlotWindow(QMainWindow):
@@ -33,8 +41,12 @@ class PlotWindow(QMainWindow):
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setWindowTitle(title)
         self.figure = Figure(layout="constrained")
-        self.canvas = FigureCanvasQTAgg(self.figure)
-        self.setCentralWidget(self.canvas)
+        self.canvas = _Canvas(self.figure)
+        area = QScrollArea()  # for the figures with a graph for each gravimeter
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        area.setWidgetResizable(True)
+        area.setWidget(self.canvas)
+        self.setCentralWidget(area)
         self.addToolBar(theme.graph_toolbar(self.canvas, self))
         self.resize(*size)
 
@@ -66,6 +78,40 @@ def with_inactive(values, status):
             height = values[position - 1]
         crosses.append((position, height))
     return np.array(values, dtype=float), crosses
+
+
+def _legend_above(ax, **options):
+    """Legend over the title. The distance is in points, so they do not touch in a low graph either."""
+    options.setdefault("ncols", min(max(len(ax.get_legend_handles_labels()[0]), 1), 6))
+    over_title = ax.transAxes + ScaledTranslation(0, 21 / 72, ax.figure.dpi_scale_trans)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1), bbox_transform=over_title, borderaxespad=0, borderpad=0,
+              frameon=False, fontsize=9, **options)
+
+
+def _spread(positions, gap):
+    """The same positions (in order), moved as little as needed to leave a gap between them."""
+    placed = []
+    for p in positions:
+        placed.append(max(p, placed[-1] + gap) if placed else p)
+    for k in range(len(placed) - 1, -1, -1):  # the last ones do not go out of the graph
+        placed[k] = min(placed[k], positions[-1] if k == len(placed) - 1 else placed[k + 1] - gap)
+    return placed
+
+
+def _station_names_under(ax, visits):
+    """Names of the stations under the graph at their times, and the hours under the names. visits: [(time, name)]."""
+    visits = sorted((date2num(time), name) for time, name in visits)
+    gap = 0.014 * max(visits[-1][0] - visits[0][0], 1e-6)
+    groups = []
+    for time, name in visits:  # the last station forward is the first one in reverse: one name
+        if groups and groups[-1][1] == name and time - groups[-1][0] < gap:
+            continue
+        groups.append((time, name))
+    for x, (_, name) in zip(_spread([time for time, _ in groups], gap), groups):
+        ax.annotate(name, (x, 0), xycoords=("data", "axes fraction"), xytext=(0, -4), textcoords="offset points",
+                    rotation=90, fontsize=9, ha="center", va="top", annotation_clip=True)
+    longest = max(TextPath((0, 0), name, size=9).get_extents().width for _, name in groups)
+    ax.tick_params(axis="x", pad=longest + 8)
 
 
 def _station_axis(ax, names):
@@ -102,7 +148,7 @@ def plot_deltas(ax, line, instrument, sigma=0.1):
     right.tick_params(axis="y", colors=RESIDUAL)
     ax.set_title(f"{title} (drift rate: {line.drifts[i]:.4f} mGal/h)", fontsize=11)
     _station_axis(ax, names)
-    ax.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.12), ncols=3, frameon=False, fontsize=9)
+    _legend_above(ax, handles=handles, ncols=3)
 
 
 def plot_comparison(ax, line):
@@ -114,7 +160,7 @@ def plot_comparison(ax, line):
         if crosses:
             ax.plot(*zip(*crosses), "x", color=LIMIT, ms=9)
     if used:
-        ax.legend()
+        _legend_above(ax)
     ax.set_title("Instruments Delta Comparison", fontsize=11)
     ax.set_ylabel("Delta G [mGal]")
     _station_axis(ax, [s.name for s in line.stations])
@@ -145,7 +191,7 @@ def plot_raw(ax, line, instrument):
             ax.plot(*zip(*off), "x", color=LIMIT, ms=9)
         curves += 1
     if curves:
-        ax.legend()
+        _legend_above(ax)
     ax.set_title(_heading(line, line.instruments.index(instrument)), fontsize=11)
     ax.set_ylabel("Delta G [mGal]")
     _station_axis(ax, names)
@@ -153,7 +199,7 @@ def plot_raw(ax, line, instrument):
 
 def plot_line_time(ax, line, instrument, direction=None):
     """Distance along the line against time, with the speed between stations."""
-    curves = 0
+    visits, farthest = [], 0
     for k, (way, found) in enumerate(_by_direction(line, instrument, direction)):
         steps = [
             geodesic_distance(a.station.lat, a.station.lon, b.station.lat, b.station.lon) / 1000
@@ -169,23 +215,21 @@ def plot_line_time(ax, line, instrument, direction=None):
             if hours > 0:
                 ax.annotate(
                     f"{abs(d1 - d0) / hours:.0f} km/h", (a + (b - a) / 2, (d0 + d1) / 2), rotation=90, fontsize=8,
-                    ha="right", va="bottom",
+                    ha="right" if d1 >= d0 else "left", va="bottom",  # on the free side of the line
                 )
         for o, d in zip(found, distance):
-            ax.annotate(
-                o.station.name, (o.timestamp, 0), xytext=(0, -4), textcoords="offset points", rotation=90, fontsize=9,
-                ha="center", va="top",
-            )
+            visits.append((o.timestamp, o.station.name))
             if not line.is_active(o):
                 ax.plot([o.timestamp], [d], "x", color=LIMIT, ms=9)
-        curves += 1
-    if curves:
-        ax.legend()
+        farthest = max(farthest, *distance)
+    if visits:
+        _legend_above(ax)
+        _station_names_under(ax, visits)
         locator = AutoDateLocator()
         ax.xaxis.set_major_locator(locator)
         ax.xaxis.set_major_formatter(ConciseDateFormatter(locator))
-        top = ax.get_ylim()[1]
-        ax.set_ylim(-0.18 * top, top)  # room for the names of the stations
+        if farthest > 0:
+            ax.set_ylim(-0.04 * farthest, 1.35 * farthest)  # room for the speeds, under the title
     ax.set_title(_heading(line, line.instruments.index(instrument)), fontsize=11)
     ax.set_ylabel("Distance [km]")
     ax.set_xlabel("Observation Time Stamp [UTC]")
@@ -196,12 +240,19 @@ def draw_line_information(figure, line, kind, sigma):
     """All the gravimeters of a line: 'deltas', 'time' or 'compare'."""
     figure.clear()
     n = len(line.instruments)
+    if figure.canvas is not None and hasattr(figure.canvas, "setMinimumHeight"):
+        figure.canvas.setMinimumHeight(0 if kind == "compare" else ROW_HEIGHT * n)
     if kind == "compare":
         plot_comparison(figure.add_subplot(), line)
         return
     for k, instrument in enumerate(line.instruments):
         if kind == "time":
-            plot_line_time(figure.add_subplot(n, 1, k + 1), line, instrument)
+            ax = figure.add_subplot(n, 1, k + 1)
+            plot_line_time(ax, line, instrument)
+            if k and ax.get_legend():  # one legend and one name of the axis for all: the height is for the graphs
+                ax.get_legend().remove()
+            if k < n - 1:
+                ax.set_xlabel("")
         else:
             plot_deltas(figure.add_subplot(n, 2, 2 * k + 1), line, instrument, sigma)
             plot_raw(figure.add_subplot(n, 2, 2 * k + 2), line, instrument)
