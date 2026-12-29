@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Control before every push. Install: cp tools/hooks/pre-push .git/hooks/pre-push
+set -eu
+python3 tools/check_no_real_data.py
+while read -r _ commit _ _; do
+    case "$commit" in *[!0]*) tools/check_before_push.sh "$commit" < /dev/null ;; esac  # all zeros: a deleted branch
+done

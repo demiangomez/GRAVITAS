@@ -1,58 +1,76 @@
+<img src="src/gravitas_adjust/data/logo.svg" width="96" alt="Logo of GRAVITAS">
+
 # GRAVITAS
-## A Matlab package to compute the gravity differences between stations of multiple gravity lines, and combine them into a network adjustment
-### Authors: Demián D. Gómez, Kevin Ahlgren, Michael G. Bevis
 
-A Matlab package to compute the gravity differences between stations of multiple gravity lines, and combine them into a network adjustment
+GRAVITAS adjusts relative gravity lines and absolute gravity stations into a gravity network. It is a program with
+windows for macOS, Windows and Linux.
 
-Authors: Kevin Ahlgren, Demián D. Gómez, Michael G. Bevis, Franco S. Sobrero, Jacob Heck, Arturo Echalar, Dana J. Caccamise II, Eric Kendrick, Paola Montenegro, Ariele Batistti, Lizeth Contreras Choque, Juan Carlos Catari, Roger Tinta Sallico, and Hernan Guerra Trigo
+This is the current version of GRAVITAS, written in Python. It replaces the MATLAB version (1.1.0), which is no longer
+maintained and is kept in the tag `matlab-1.1.0` of this repository. GRAVITAS imports the projects of the MATLAB version.
 
-GRAVITAS is a Matlab graphic user interface and adjustment software developed by the Geodesy and Geodynamics group at the Division of Geodetic Science, The Ohio State University. It can be used to adjust relative gravity lines (surveyed with multiple relative gravimeters) and absolute gravity measurements, and perform a least-squares adjustment of large surface gravity networks.
+**[User guide](docs/USER_GUIDE.md)** ([PDF](docs/GRAVITAS_user_guide.pdf)) · [Changes](CHANGELOG.md)
 
-GRAVITAS has three main modules:
-    • Instruments: this module handles the calibration curves of the relative gravimeters used to survey the gravity lines. It allows to load the calibration curve of gravimeters, and remove or modify existing ones. It also provides statistics regarding the overall performance of the instruments, based on their adjustment residuals.
-    • Lines: this module loads the relative gravity measurements collected by multiple gravimeters along a gravity line, and conducts individual line adjustments for each instrument. The module computes the average relative gravity reading at each station and applies the calibration and earth tides corrections to produce a reduced gravity measurement. The gravity line is then adjusted using the reduced measurements to estimate the gravity differences between consecutive stations and the gravimeter's drift rate. 
-The user can compare the results from different instruments to evaluate their agreement, contrast the measurements timelines, and plot the raw observations to detect blunders. 
-Every adjusted gravity line is stored as an individual Matlab structure that contains the list of instruments used in the line survey, the raw observations, the measurement timestamps, the adjusted gravity differences, and the drift rates estimates. This module allows to create, edit, or remove benchmarks, modify their properties, and compute their coordinates with PPP by directly importing a RINEX file.
-    • Gravity: this module ingests the results from all stored gravity lines, builds the design matrix, introduces absolute gravity values as stochastic condition equations, performs the network adjustment, and computes free-air and Bouguer anomalies. It allows the user to: 
-        1. Add/remove absolute gravity stations 
-        2. Assign an absolute gravity value to an existing benchmark
-        3. Visualize the network geometry on a map
-        4. Include/exclude specific lines from the network adjustment
-        5. Export the adjustment results 
+## Install
 
-The line adjustment is performed individually for each gravimeter within the “Lines” module. Each adjustment produces the adjusted gravity differences between consecutive stations, and the gravimeter drift rate.
+GRAVITAS needs Python 3.11, 3.12 or 3.13. You do not need MATLAB. The preferred method is `pip`:
 
-The network least-squares adjustment is performed within the “Gravity” module. The adjustment combines all the relative gravity pseudoobservations from the line adjustments, and the absolute gravity values.
+```
+pip install gravitas-adjust
+```
 
-The geoid undulation of each gravity station is computed using the Earth Gravitational Model EGM08, and exported into the gravity solution file. The gravimetric anomalies are computed using the normal gravity from Somigliana Formula and the values from the WGS84 ellipsoid. 
+If you use Anaconda, install GRAVITAS in its own environment. Activate the environment in each new terminal:
 
-The gravity solution contains the list of adjusted stations with their attributes:
-    • Station ID
-    • Geodetic coordinates latitude, longitude, and height (WGS84 ellipsoid)
-    • Gravity value (mGal)
-    • Uncertainty (mGal)
-    • Free-Air anomaly (mGal)
-    • Bouguer anomaly (mGal)
-    • Geoid undulation (m)
+```
+conda create -n gravitas python=3.13
+conda activate gravitas
+pip install gravitas-adjust
+```
 
-Some of the abilities of GRAVITAS are:
-    • Adjust gravity networks with thousands of stations
-    • Handle gravity lines missing forward or reverse observations
-    • Plot gravity line residuals, and flag those larger than 3 sigmas
-    • Visualize the geometry of the gravity network on a map
-    • Visualize and select individual gravity lines on a map
-    • Export the network database (benchmarks, absolute gravity stations, gravity lines)
-    • Export the gravity solution in .txt and .kml formats
-    • Exclude stations without precise coordinates from the solution file
-    • Flag gravity lines with large uncertainties
-    • Produce histograms of residuals for the entire network 
-    • Produce histograms of residuals per gravimeter
+If you do not have Python, or if `pip` shows an error, see [Install GRAVITAS](docs/USER_GUIDE.md#1-install-gravitas) in the user
+guide.
 
-GRAVITAS requires the following dependencies:
-    • m_map v1.4j or above (https://www.eoas.ubc.ca/~rich/map.html)
-    • Earth Gravitational Model EGM2008 (https://earth-info.nga.mil/index.php?dir=wgs84&action=wgs84) 
-    • NRCan-CGS GPSPACE and its dependencies to obtain GNSS Precise Point Positioning (PPP) solutions. (https://github.com/pomath/GPSPACE)
-    • KML Toolbox for MATLAB, by Rafael Oliveira (2024). (https://github.com/theolivenbaum/kml-toolbox)
+## Use
 
-Related article: 
-"A robust approach to terrestrial relative gravity measurements and adjustment of gravity networks" (2024). Sobrero, F.S., Ahlgren, K., Bevis, M.G., Gómez, D.D., Heck, J., Echalar, A., Caccamise, D.J., Kendrick, E., Montenegro, P., Batistti, A., Contreras Choque, L., Catari, J.C., Tinta Sallico, R., Guerra Trigo, H., Journal of Geodesy 98, 86. https://doi.org/10.1007/s00190-024-01891-w
+```
+gravitas
+```
+
+This command opens GRAVITAS. To try GRAVITAS with a small example network:
+
+```
+gravitas --example gravitas_example
+```
+
+This command creates the folder `gravitas_example`, with the gravity readings, the calibration tables, the station
+coordinates, the absolute gravity values and the expected solution (`expected_solution.txt`).
+
+- Projects of the MATLAB version: open their folder. GRAVITAS imports the project into a new folder and does not change
+  the original project. This needs one more package: `pip install "gravitas-adjust[matlab]"`. With Python 3.11 to 3.13, on Macs
+  with an Apple processor, and on Windows and Linux computers with an Intel or AMD processor, no compiler is needed.
+  Other computers need a C compiler.
+- The free-air and Bouguer anomalies need the EGM2008 geoid grid (1 x 1 arc-minute). GRAVITAS offers to download it
+  (828 MB, only once) the first time you save a solution, or you choose the file if you have it.
+- The relief of the maps is downloaded from NOAA (a few hundred kilobytes for each region) and kept on your computer. Set
+  the environment variable `GRAVITAS_NO_DOWNLOAD` to 1 to avoid it.
+
+## Update and remove
+
+```
+pip install --upgrade gravitas-adjust
+pip uninstall gravitas-adjust
+```
+
+If you installed GRAVITAS with `uv`: `uv tool upgrade gravitas-adjust` and `uv tool uninstall gravitas-adjust`.
+
+## Report a problem
+
+Use the [Issues page](https://github.com/demiangomez/GRAVITAS/issues): describe the problem, the steps to reproduce it, and
+any error message. The Issues page is public.
+
+## Authors
+
+Franco S. Sobrero, Demián D. Gómez, Kevin Ahlgren and Michael G. Bevis. To cite GRAVITAS, see `CITATION.cff`.
+
+## Use of AI tools
+
+AI tools were used to translate the code from MATLAB to Python and to systematize the tests.
