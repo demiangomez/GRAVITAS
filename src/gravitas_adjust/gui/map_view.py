@@ -39,6 +39,26 @@ def project(lat, lon):
     return np.radians(np.asarray(lon, dtype=float)), np.log(np.tan(np.pi / 4 + np.radians(lat) / 2))
 
 
+def not_a_strip(lat_limits, lon_limits, most=2.5):
+    """The same limits, with the short side made longer if needed: a network along a road, or a station with a wrong
+    coordinate, gives a map that can be read."""
+    (south, north), (west, east) = lat_limits, lon_limits
+    cosine = max(math.cos(math.radians((south + north) / 2)), 0.05)
+    width, height = (east - west) * cosine, north - south
+    if width > most * height:
+        more = (width / most - height) / 2
+        south, north = max(south - more, min(south, -85)), min(north + more, max(north, 85))
+    elif height > most * width:
+        more = (height / most - width) / 2 / cosine
+        west, east = west - more, east + more
+    return (south, north), (west, east)
+
+
+def most_ticks(shape):
+    """How many steps of longitude and of latitude have room in a map with this width / height."""
+    return max(1, min(5, round(6 * shape))), max(1, min(6, round(15 / shape)))
+
+
 def degree_ticks(limits, kind, most=5):
     """Round degree values inside the limits and their labels, for example 83.5°W."""
     span = limits[1] - limits[0]
@@ -99,6 +119,7 @@ class MapView(QWidget):
         if self.stations:
             lat, lon = [s.lat for s in self.stations], [s.lon for s in self.stations]
             self.lat_limits, self.lon_limits = (min(lat) - 0.1, max(lat) + 0.1), (min(lon) - 0.1, max(lon) + 0.1)
+            self.lat_limits, self.lon_limits = not_a_strip(self.lat_limits, self.lon_limits)
         else:  # an empty project shows the world until the first stations exist
             self.lat_limits, self.lon_limits = (-70, 80), (-180, 180)
         self.ax = self.figure.add_subplot()
@@ -136,8 +157,9 @@ class MapView(QWidget):
         lon_limits = [min(max(math.degrees(v), -360), 360) for v in self.ax.get_xlim()]
         # far from the Earth (a map made very small with the mouse) the latitude is that of a pole
         lat_limits = [math.degrees(2 * math.atan(math.exp(min(max(v, -20), 20))) - math.pi / 2) for v in self.ax.get_ylim()]
-        lon, lon_labels = degree_ticks(lon_limits, "lon", 5)
-        lat, lat_labels = degree_ticks(lat_limits, "lat", 6)
+        most_lon, most_lat = most_ticks(max(np.ptp(self.ax.get_xlim()), 1e-9) / max(np.ptp(self.ax.get_ylim()), 1e-9))
+        lon, lon_labels = degree_ticks(lon_limits, "lon", most_lon)
+        lat, lat_labels = degree_ticks(lat_limits, "lat", most_lat)
         self.ax.set_xticks(project(np.zeros(len(lon)), lon)[0], lon_labels)
         self.ax.set_yticks(project(lat, np.zeros(len(lat)))[1], lat_labels)
 

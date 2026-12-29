@@ -139,6 +139,7 @@ class LineWindow(QWidget):
              ("Comments", self.comments))
         ):
             lists.addWidget(theme.section(text), 0, column)
+            widget.setMinimumHeight(52)
             lists.addWidget(widget, 1, column)
             lists.setColumnStretch(column, 3 if widget is self.comments else 2)
 
@@ -208,6 +209,7 @@ class LineWindow(QWidget):
         self.figure = Figure(layout="constrained")
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.canvas.setObjectName("axPlot")
+        self.canvas.setMinimumHeight(225)  # the graph is not squashed in a small screen: the panels above give the height
         plot = QWidget()
         column = QVBoxLayout(plot)
         column.setContentsMargins(0, 0, 0, 0)

@@ -318,7 +318,7 @@ class GravityLine:
         previous, stations = self.status_by_name(), list(self.stations)
         self.observations.append(observation.copy())
         if find_station(self.stations, observation.station.name) is None:
-            if len(self.instruments) > 1:
+            if any(name != observation.instrument for name in self.instruments):
                 warn(
                     "This gravity line has more than one instrument and the selected benchmark is not part of the other "
                     "instrument(s)!"

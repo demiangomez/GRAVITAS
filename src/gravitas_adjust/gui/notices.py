@@ -33,6 +33,7 @@ class Toast(QFrame):
         super().__init__(window)
         self.setObjectName("toast")
         self.setProperty("role", "toast")
+        self.setProperty("floating", True)  # it is on the window on purpose, for some seconds
         self.setProperty("careful", careful)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)

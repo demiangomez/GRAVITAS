@@ -272,3 +272,18 @@ def test_speed_is_never_zero(window):
     for o in window.line.observations:
         o.timestamp = datetime(2026, 1, 1)
     assert window._next_time("g101", Direction.FORWARD, station) > datetime(2026, 1, 1)
+
+
+def test_station_of_another_gravimeter_only(window, answers):
+    """A line with one gravimeter: a new benchmark for another one is not inserted (robot, 2026-12-28: the line broke)."""
+    line = window.line
+    line.delete_observations([o for o in line.observations if o.instrument != "g101"])
+    assert line.instruments == ["g101"]
+    new = line.observations[0].copy()
+    new.instrument, new.station = "g102", next(s for s in window.project.stations if s.name == "sy30").copy()
+    said, before = [], [s.name for s in line.stations]
+    assert not line.add_observation(new, said.append)
+    assert "is not part of the other" in said[0] and line.instruments == ["g101"]
+    assert [s.name for s in line.stations] == before
+    new.instrument = "g101"  # for the gravimeter of the line it is inserted
+    assert line.add_observation(new, said.append) and "sy30" in [s.name for s in line.stations]

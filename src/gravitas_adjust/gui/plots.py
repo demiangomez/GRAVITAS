@@ -18,7 +18,7 @@ from scipy.stats import norm
 from ..core.distance import geodesic_distance
 from . import theme
 from .common import keep_on_screen, waiting
-from .map_view import degree_ticks
+from .map_view import degree_ticks, most_ticks, not_a_strip
 
 STYLES = ("-", "--", ":", "-.")
 GRAVITY, RESIDUAL, LIMIT = theme.GRAVITY, theme.RESIDUAL, theme.LIMIT
@@ -199,7 +199,7 @@ def plot_raw(ax, line, instrument):
 
 def plot_line_time(ax, line, instrument, direction=None):
     """Distance along the line against time, with the speed between stations."""
-    visits, farthest = [], 0
+    visits, speeds, farthest = [], [], 0
     for k, (way, found) in enumerate(_by_direction(line, instrument, direction)):
         steps = [
             geodesic_distance(a.station.lat, a.station.lon, b.station.lat, b.station.lon) / 1000
@@ -210,13 +210,14 @@ def plot_line_time(ax, line, instrument, direction=None):
             distance = distance[-1] - distance
         ax.plot(times, distance, STYLES[k % 4], label=way.label, **CURVE)
         ax.vlines(times, 0, distance, colors=theme.TERTIARY, linestyles=":", linewidth=0.8)
+        far = 0.6 * max(distance, default=0)
         for a, b, d0, d1 in zip(times, times[1:], distance, distance[1:]):
             hours = abs((b - a).total_seconds()) / 3600
             if hours > 0:
-                ax.annotate(
-                    f"{abs(d1 - d0) / hours:.0f} km/h", (a + (b - a) / 2, (d0 + d1) / 2), rotation=90, fontsize=8,
-                    ha="right" if d1 >= d0 else "left", va="bottom",  # on the free side of the line
-                )
+                over = (d0 + d1) / 2 < far  # the highest ones go under the line: they do not reach the title
+                side = "right" if (d1 >= d0) == over else "left"  # the free side of the line
+                place = date2num(a + (b - a) / 2), (d0 + d1) / 2
+                speeds.append((hours, f"{abs(d1 - d0) / hours:.0f} km/h", place, side, "bottom" if over else "top"))
         for o, d in zip(found, distance):
             visits.append((o.timestamp, o.station.name))
             if not line.is_active(o):
@@ -225,11 +226,16 @@ def plot_line_time(ax, line, instrument, direction=None):
     if visits:
         _legend_above(ax)
         _station_names_under(ax, visits)
+        taken, gap = [], 0.028 * (date2num(max(t for t, _ in visits)) - date2num(min(t for t, _ in visits)))
+        for _, text, place, side, height in sorted(speeds, reverse=True):  # of two in the same place, the longest way
+            if all(abs(place[0] - x) > gap or abs(place[1] - y) > 0.6 * farthest for x, y in taken):
+                ax.annotate(text, place, rotation=90, fontsize=8, ha=side, va=height)
+                taken.append(place)
         locator = AutoDateLocator()
         ax.xaxis.set_major_locator(locator)
         ax.xaxis.set_major_formatter(ConciseDateFormatter(locator))
         if farthest > 0:
-            ax.set_ylim(-0.04 * farthest, 1.35 * farthest)  # room for the speeds, under the title
+            ax.set_ylim(-0.04 * farthest, 1.15 * farthest)
     ax.set_title(_heading(line, line.instruments.index(instrument)), fontsize=11)
     ax.set_ylabel("Distance [km]")
     ax.set_xlabel("Observation Time Stamp [UTC]")
@@ -241,7 +247,7 @@ def draw_line_information(figure, line, kind, sigma):
     figure.clear()
     n = len(line.instruments)
     if figure.canvas is not None and hasattr(figure.canvas, "setMinimumHeight"):
-        figure.canvas.setMinimumHeight(0 if kind == "compare" else ROW_HEIGHT * n)
+        figure.canvas.setMinimumSize(1000 if kind == "deltas" else 0, 0 if kind == "compare" else ROW_HEIGHT * n)
     if kind == "compare":
         plot_comparison(figure.add_subplot(), line)
         return
@@ -360,7 +366,8 @@ def network_figure(figure, network, ag_names):
     ax.scatter(layer[~absolute], height[~absolute], s=14, color=GRAVITY, zorder=2)
     ax.scatter(layer[absolute], height[absolute], s=60, color=theme.ABSOLUTE, zorder=3)
     for k, name in enumerate(names):
-        ax.annotate(name, (layer[k], height[k]), xytext=(3, 3), textcoords="offset points", fontsize=8 if n < 300 else 5)
+        ax.annotate(name, (layer[k], height[k]), xytext=(6 if absolute[k] else 3, 3), textcoords="offset points",
+                    fontsize=8 if n < 300 else 5)
 
 
 # ------------------------------------------------------- comparison of solutions
@@ -372,11 +379,13 @@ def _station_map(ax, rows, values, colours, limits, extent):
         edgecolors="0.3", linewidths=0.5,
     )
     ax.set_facecolor("0.85")
-    ax.set_xlim(lon.min() - margin, lon.max() + margin)
-    ax.set_ylim(lat.min() - margin, lat.max() + margin)
+    limits = not_a_strip((lat.min() - margin, lat.max() + margin), (lon.min() - margin, lon.max() + margin))
+    ax.set_ylim(limits[0])
+    ax.set_xlim(limits[1])
     ax.set_aspect(1 / np.cos(np.radians(lat.mean())))
-    ax.set_xticks(*degree_ticks(ax.get_xlim(), "lon", 5))
-    ax.set_yticks(*degree_ticks(ax.get_ylim(), "lat", 6))
+    most_lon, most_lat = most_ticks(np.ptp(ax.get_xlim()) * np.cos(np.radians(lat.mean())) / np.ptp(ax.get_ylim()))
+    ax.set_xticks(*degree_ticks(ax.get_xlim(), "lon", most_lon))
+    ax.set_yticks(*degree_ticks(ax.get_ylim(), "lat", most_lat))
     ax.grid(True, **GRID)
     ax.set_xlabel("Longitude")
     ax.set_ylabel("Latitude")

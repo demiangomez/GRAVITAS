@@ -278,8 +278,8 @@ QLineEdit, QComboBox, QDateTimeEdit {{ min-height: 20px; }}
 QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus, QDateTimeEdit:focus {{ border-color: {SCARLET}; }}
 QLineEdit:read-only {{ background-color: {HOVER}; }}
 QAbstractItemView QLineEdit {{ border-radius: 0; padding: 0 2px; min-height: 0; }}
-QComboBox::drop-down {{ border: none; width: 26px; }}
-QComboBox::down-arrow {{ image: url("{icons}/chevron_down.svg"); width: 12px; height: 12px; }}
+QComboBox::drop-down, QDateTimeEdit::drop-down {{ border: none; width: 26px; }}
+QComboBox::down-arrow, QDateTimeEdit::down-arrow {{ image: url("{icons}/chevron_down.svg"); width: 12px; height: 12px; }}
 
 QListWidget, QTableWidget {{ background-color: {CARD}; border: 1px solid {BORDER}; border-radius: 8px; padding: 2px;
     gridline-color: {BORDER_LIGHT}; outline: none; }}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Use: robot_of_the_windows.py OUT_FOLDER [--actions N | --hours H] [--seed K] [--fault NAME]
+"""Use: robot_of_the_windows.py OUT_FOLDER [--actions N | --hours H] [--seed K] [--look N] [--fault NAME]
 
 Robot of the windows of GRAVITAS, on the example network (synthetic data only), without a screen.
 
@@ -7,6 +7,7 @@ Every step acts on one control of a visible window: a click, a double click, the
 (good, damaged, of another kind, or none), closing a window, also while something runs. The controls used least go first.
 It fails when there is an unexpected error, when the windows do not answer for more than 1 s or
 the program is stuck for 120 s, when the project on the disk cannot be opened again, or when closed dialogs stay in memory.
+Every N actions (--look) one window, with a size at random, is checked: texts that touch or are cut, squashed graphs.
 The memory is written every 500 actions. --seed chooses the actions. Output: robot.log (actions), findings.txt, controls.csv, memory.csv.
 """
 
@@ -30,7 +31,8 @@ parser.add_argument("--actions", type=int, default=0)
 parser.add_argument("--hours", type=float, default=0)
 parser.add_argument("--seed", type=int, default=1)
 parser.add_argument("--slow", type=float, default=1, help="how many times slower this computer is (shared machines)")
-parser.add_argument("--fault", choices=["error", "freeze", "damage", "idle", "keep"])
+parser.add_argument("--fault", choices=["error", "freeze", "damage", "idle", "keep", "cover"])
+parser.add_argument("--look", type=int, default=0)
 options = parser.parse_args()
 OUT = options.out.resolve()
 shutil.rmtree(OUT / "work", ignore_errors=True)
@@ -54,6 +56,7 @@ from PySide6.QtWidgets import (  # noqa: E402
     QDateTimeEdit,
     QDialog,
     QFileDialog,
+    QLabel,
     QLineEdit,
     QMenu,
     QPlainTextEdit,
@@ -352,6 +355,11 @@ def step():
         else:
             time.sleep(0.002)
         return
+    if options.look and count // options.look != looked[0] and not background.running():
+        looked[0] = count // options.look
+        seen_window = chance.choice(windows)
+        inside(lambda: look(seen_window))
+        return
     window = chance.choice(windows)
     if chance.random() < (0.04 if window is not main else 0.004):
         record(f"close {type(getattr(window, 'content', window)).__name__}")
@@ -382,6 +390,23 @@ def step():
         time.sleep(1.5 * options.slow)
     if options.fault != "idle" or count < 300:
         inside(lambda: act(found[k], how))
+
+
+def look(window):
+    """How the window is drawn, with another size (not smaller than the program allows)."""
+    if not isinstance(window, QDialog):
+        least = window.minimumSizeHint().expandedTo(window.minimumSize())
+        window.resize(max(least.width(), chance.randint(900, 1700)), max(least.height(), chance.randint(620, 1050)))
+    if options.fault == "cover" and count > 100 and window.findChildren(QAbstractButton):
+        label = QLabel("A label put on purpose on the window", window)
+        label.setGeometry(0, 0, 5000, 5000)
+        label.show()
+    title = window.windowTitle() or type(window).__name__
+    for problem in window_problems(window, f"{title} {window.width()}x{window.height()}"):
+        finding("BADLY DRAWN", f"{problem}\nlast: " + " <- ".join(last[::-1]))
+        window.grab().save(str(OUT / f"badly_drawn_{len(findings)}.png"))
+    looks[0] += 1
+    heart[0] = time.perf_counter()  # the check is of the robot, not of the program
 
 
 def inside(action):
@@ -458,7 +483,7 @@ def check():
     heart[0] = time.perf_counter()  # the check is of the robot, not of the program
 
 
-checked, where = [0], []
+checked, looked, looks, where = [0], [0], [0], []
 count, ignored = 0, 0
 last, heart, depth, began = [], [time.perf_counter()], [0], time.time()
 (OUT / "findings.txt").unlink(missing_ok=True)
@@ -492,6 +517,7 @@ session_log.log.write = count_what_is_done
 # the finished project of the example, made by the tests
 sys.path.insert(0, str(HERE / "tests"))
 import conftest  # noqa: E402
+from layout_check import window_problems  # noqa: E402
 
 
 class Folder:
@@ -520,7 +546,7 @@ print(
     f"{count} actions, {ignored} more while the program worked, "
     f"{done[0]} in its log, {len(seen)} controls, {len(never)} never used {never[:10]}, "
     f"memory {memory[0][2]} to {memory[-1][2]} MB, "
-    f"{(time.time() - began) / 60:.1f} min"
+    f"{looks[0]} windows looked at, {(time.time() - began) / 60:.1f} min"
 )
 if done[0] < 0.25 * count:  # measured: 0.52 to 0.58
     finding("ROBOT THAT DOES NOTHING", f"{count} actions, but the program wrote only {done[0]} lines in its log")
