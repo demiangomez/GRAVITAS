@@ -1,6 +1,10 @@
 import os
+import sys
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # never a window on the screen of the user
+if sys.platform == "win32" and os.environ["QT_QPA_PLATFORM"] == "offscreen":
+    # without a screen Qt finds no fonts in Windows and draws boxes: the widths are not the real ones (2026-12-28)
+    os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "Fonts"))
 os.environ["GRAVITAS_NO_DOWNLOAD"] = "1"
 os.environ.setdefault("QT_API", "pyside6")
 
