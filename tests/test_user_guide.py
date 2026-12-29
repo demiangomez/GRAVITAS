@@ -12,13 +12,20 @@ from conftest import EXAMPLE
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
-from check_user_guide import GUIDE, check  # noqa: E402
+from check_user_guide import GUIDE, check, two_meanings  # noqa: E402
 
 TEXT = GUIDE.read_text(encoding="utf-8")
 
 
 def test_the_guide_passes():
     assert check() == []
+
+
+def test_windows_has_one_meaning_in_a_sentence():
+    for name in ("README.md", "CHANGELOG.md", "docs/USER_GUIDE.md"):
+        assert two_meanings((ROOT / name).read_text(encoding="utf-8")) == [], name
+    assert two_meanings("It is a program with\nwindows for macOS, Windows and Linux.")  # README of 2.0.0, marked by its reader
+
 
 ANSWER = re.search(r'(?m)^\| "Work that was not saved" .*$', TEXT)[0]
 

@@ -1,6 +1,7 @@
 """Stop a user guide that does not agree with the program, with its images or with itself.
 
 Usage: python3 tools/check_user_guide.py [GUIDE.md]      (default: docs/USER_GUIDE.md; rc 0 pass, 1 problems)
+       python3 tools/check_user_guide.py --words FILE.md      (only two meanings of "windows"; for README.md and CHANGELOG.md)
 What it checks:
   sections    numbers in order; the contents list has every section, with links that work
   images      a picture in each section of a window; every file used; the picture of each number is explained by one step,
@@ -83,6 +84,15 @@ AMBIGUOUS = {  # what the user of the guide marked, and what to write instead
     r"(?:not want to|without) install(?:ing)? Python|do not need Python": "GRAVITAS always uses Python: say who installs it",
     r"look around|tells? you|Everything starts": "informal",
 }
+
+
+def two_meanings(text) -> list[str]:
+    """A sentence with windows (of the program) and Windows (the system): the reader mixes them."""
+    return [
+        f'WORDS: "windows" and "Windows" in the same sentence: {" ".join(sentence.split())[:90]}'
+        for sentence in re.split(r"(?<=[.:!?])\s+|\n\s*\n", text)
+        if re.search(r"\bwindows?\b", sentence) and re.search(r"\bWindows\b", sentence)
+    ]
 
 
 def sentences(text) -> list[str]:
@@ -306,8 +316,11 @@ def check(guide=GUIDE, pdf=PDF) -> list[str]:
 
 
 def main(arguments) -> int:
-    guide = Path(arguments[0]) if arguments else GUIDE
-    problems = check(guide)
+    if arguments and arguments[0] == "--words":
+        problems = two_meanings(Path(arguments[1]).read_text(encoding="utf-8"))
+    else:
+        guide = Path(arguments[0]) if arguments else GUIDE
+        problems = check(guide) + two_meanings(guide.read_text(encoding="utf-8"))
     print(*problems, sep="\n", end="\n" if problems else "")
     print(f"USER GUIDE {'FAIL' if problems else 'PASS'}: {len(problems)} problems")
     return 1 if problems else 0

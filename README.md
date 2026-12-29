@@ -2,11 +2,14 @@
 
 # GRAVITAS
 
-GRAVITAS adjusts relative gravity lines and absolute gravity stations into a gravity network. It is a program with
-windows for macOS, Windows and Linux.
+GRAVITAS adjusts relative gravity lines and absolute gravity stations into a gravity network. It has a graphical
+interface and runs on macOS, Windows and Linux.
 
 This is the current version of GRAVITAS, written in Python. It replaces the MATLAB version (1.1.0), which is no longer
-maintained and is kept in the tag `matlab-1.1.0` of this repository. GRAVITAS imports the projects of the MATLAB version.
+maintained and is kept in the tag `matlab-1.1.0` of this repository.
+
+If you have projects made with the MATLAB version, you can open them in this version: GRAVITAS makes a converted copy and
+does not change the original project.
 
 **[User guide](docs/USER_GUIDE.md)** ([PDF](docs/GRAVITAS_user_guide.pdf)) · [Changes](CHANGELOG.md)
 
