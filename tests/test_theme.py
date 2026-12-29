@@ -226,8 +226,7 @@ def test_texts_of_the_large_buttons_fit(main):
     tasks = [b for b in main.findChildren(QToolButton) if b.objectName().startswith("task_")]
     assert len(tasks) == 8
     assert all("\n" not in task.text() for task in tasks)
-    if not QFontInfo(tasks[0].font()).family():
-        pytest.skip("Windows without a screen has no fonts: the widths are not the real ones (measured on a real screen)")
+    assert QFontInfo(tasks[0].font()).family(), "no fonts: the widths are not the real ones (see conftest.py)"
     for task in tasks:
         widest = task.fontMetrics().horizontalAdvance(task.text())
         assert widest + 24 <= task.width(), (task.text(), widest, task.width())
