@@ -240,6 +240,9 @@ def main():
     compare.window().resize(900, 400)
     print(*(compare.summary.item(k).text() for k in range(compare.summary.count())), sep="\n")
     picture(compare.window(), "13_compare_solutions_window.png", ["txtOld", "txtNew", "cmdCompare", "lstSummary"])
+    wrong = [text for kind, title, text in answers.said if kind == "error"]
+    if wrong:  # a grid that was not complete gave an empty image 13 (2026-12-28)
+        raise SystemExit("THE IMAGES ARE NOT GOOD, the program said: " + " / ".join(wrong))
     compare.window().close()
 
     lines = window.show_window(statistics.StatisticsWindow)
